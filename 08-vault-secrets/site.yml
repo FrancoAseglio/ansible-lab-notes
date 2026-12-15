@@ -1,0 +1,74 @@
+---
+# Session 8: two places where a secret ends up on a server.
+#   lb1:  an nginx password file protecting /admin/
+#   app:  an env file with an API token, readable only by root
+
+- name: Admin area on the load balancer
+  hosts: lb
+  become: true
+  tasks:
+    - name: Install nginx and passlib (the htpasswd module needs passlib on the server)
+      ansible.builtin.apt:
+        name: [nginx, python3-passlib]
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Admin folder
+      ansible.builtin.file:
+        path: /var/www/html/admin
+        state: directory
+        mode: "0755"
+
+    - name: Admin page
+      ansible.builtin.copy:
+        dest: /var/www/html/admin/index.html
+        content: "admin area on {{ inventory_hostname }}\n"
+        mode: "0644"
+
+    - name: Password file for the admin area
+      community.general.htpasswd:
+        path: /etc/nginx/admin.htpasswd
+        name: "{{ admin_user }}"
+        password: "{{ admin_password }}"
+        owner: root
+        group: www-data
+        mode: "0640"
+      no_log: true          # the module's result would include the password
+      notify: Reload nginx
+
+    - name: Site with a protected /admin/
+      ansible.builtin.template:
+        src: admin.conf.j2
+        dest: /etc/nginx/sites-enabled/default
+        mode: "0644"
+      notify: Reload nginx
+
+    - name: Check the nginx configuration before any reload
+      ansible.builtin.command: nginx -t
+      changed_when: false
+
+  handlers:
+    - name: Reload nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
+
+- name: API token on the app servers
+  hosts: app
+  become: true
+  tasks:
+    - name: Config folder
+      ansible.builtin.file:
+        path: /etc/items
+        state: directory
+        mode: "0755"
+
+    - name: Secrets file, readable by root only
+      ansible.builtin.template:
+        src: secrets.env.j2
+        dest: /etc/items/secrets.env
+        owner: root
+        group: root
+        mode: "0600"
+      diff: false      # --diff would print the old and new token
+      no_log: true

@@ -1,0 +1,10 @@
+---
+# Plain settings, readable by anyone. Secrets are only REFERENCED here:
+# the values live in vault.yml (encrypted), under the same name with a "vault_"
+# prefix. That way "grep admin_password" still finds where it is used, and
+# you can see which variables are secret without decrypting anything.
+
+admin_user: ops
+admin_password: "{{ vault_admin_password }}"
+
+items_api_token: "{{ vault_items_api_token }}"
