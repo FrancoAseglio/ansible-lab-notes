@@ -1,0 +1,7 @@
+---
+# Session 10: a small, lint-clean playbook to test.
+- name: App servers serve a page
+  hosts: app
+  become: true
+  roles:
+    - webserver

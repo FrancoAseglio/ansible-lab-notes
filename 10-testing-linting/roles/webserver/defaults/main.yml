@@ -1,0 +1,3 @@
+---
+# Text on the page each app server serves.
+webserver_greeting: "Hello from"

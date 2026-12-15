@@ -1,0 +1,11 @@
+---
+galaxy_info:
+  author: lab
+  description: nginx serving a one-line page that names the server
+  license: MIT
+  min_ansible_version: "2.18"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - noble
+dependencies: []

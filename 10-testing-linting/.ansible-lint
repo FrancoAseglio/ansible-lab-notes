@@ -1,0 +1,8 @@
+---
+# ansible-lint settings for this lab. Its location also marks the project root.
+# "production" is the strictest built-in profile.
+profile: production
+
+# The broken/ examples are linted on purpose in Steps 1 and 3, by name.
+exclude_paths:
+  - broken/

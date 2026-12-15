@@ -1,0 +1,20 @@
+---
+# Step 3: this playbook WORKS. It is valid YAML, it passes --syntax-check
+# and it would configure the servers. ansible-lint still finds a lot to say.
+- hosts: app
+  become: yes
+  tasks:
+    - name: install packages
+      apt: name=nginx state=latest update_cache=yes
+
+    - name: Write the page
+      copy:
+        content: "hello from {{inventory_hostname}}\n"
+        dest: /var/www/html/index.html
+
+    - name: check the version
+      shell: nginx -v
+      register: nginx_version
+
+    - name: restart nginx
+      service: name=nginx state=restarted

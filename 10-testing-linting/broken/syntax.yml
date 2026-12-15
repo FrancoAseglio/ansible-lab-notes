@@ -1,0 +1,18 @@
+---
+# Steps 1 and 2: two mistakes that --syntax-check finds without connecting
+# to any server, and one that it cannot find.
+- name: Broken on purpose
+  hosts: app
+  become: true
+  tasks:
+    - name: Install nginx
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+        update_cache: true
+      notfiy: Reload nginx
+
+    - name: Copy a page
+      ansible.builtin.copy:
+      content: "hello\n"
+      dest: /var/www/html/index.html

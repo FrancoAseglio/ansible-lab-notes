@@ -1,0 +1,46 @@
+---
+# Smoke tests: check the RESULT, not the tasks. Run after site.yml.
+# Nothing here changes a server; a failure means site.yml did not do its job.
+
+- name: Verify the app servers
+  hosts: app
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Read the state of the services
+      ansible.builtin.service_facts:
+
+    - name: Nginx is running and enabled
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services['nginx.service'].state == 'running'
+          - ansible_facts.services['nginx.service'].status == 'enabled'
+        fail_msg: "nginx is not running or not enabled on {{ inventory_hostname }}"
+        quiet: true
+
+    - name: Read the page file
+      ansible.builtin.stat:
+        path: /var/www/html/index.html
+      register: page
+
+    - name: The page exists, owned by root, not writable by others
+      ansible.builtin.assert:
+        that:
+          - page.stat.exists
+          - page.stat.pw_name == 'root'
+          - page.stat.mode == '0644'
+        quiet: true
+
+    - name: The page answers over HTTP from the load balancer's point of view
+      ansible.builtin.uri:
+        url: "http://{{ inventory_hostname }}/"
+        return_content: true
+      delegate_to: lb1
+      register: http
+
+    - name: The page names the right server
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname in http.content
+        fail_msg: "expected '{{ inventory_hostname }}' in: {{ http.content }}"
+        quiet: true
