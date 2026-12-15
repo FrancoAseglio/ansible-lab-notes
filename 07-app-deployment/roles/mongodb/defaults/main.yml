@@ -1,0 +1,4 @@
+---
+mongodb_version: "8.0"                 # the major series; the repo serves the latest 8.0.x
+mongodb_bind_ip: 0.0.0.0               # listen on the lab network, not only localhost
+mongodb_port: 27017

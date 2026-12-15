@@ -1,0 +1,4 @@
+---
+lb_method: round_robin
+lb_backend_group: app
+lb_backend_port: 3000          # the Node.js app, not nginx this time

@@ -1,0 +1,16 @@
+---
+- name: Render the load balancer configuration
+  ansible.builtin.template:
+    src: nginx-lb.conf.j2
+    dest: /etc/nginx/nginx.conf
+    mode: "0644"
+    validate: nginx -t -c %s
+  notify: Reload nginx               # the handler lives in the nginx role
+
+- name: Apply the reload now
+  ansible.builtin.meta: flush_handlers
+
+- name: Check that the load balancer answers
+  ansible.builtin.uri:
+    url: http://localhost/items
+    status_code: 200

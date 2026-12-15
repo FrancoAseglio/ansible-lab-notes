@@ -1,0 +1,8 @@
+---
+items_app_user: items
+items_app_dir: /opt/items
+items_app_port: 3000
+items_app_source: "{{ playbook_dir }}/../app/"   # on the control node
+items_app_db_host: "{{ groups['db'] | first }}"   # db1: resolvable by name on the lab network
+items_app_db_name: testdb
+items_app_release: "1"                             # overridden in group_vars/all.yml

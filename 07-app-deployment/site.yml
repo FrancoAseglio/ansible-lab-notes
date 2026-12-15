@@ -1,0 +1,20 @@
+---
+# The whole stack, in dependency order: database, app servers, load balancer.
+
+- name: Database
+  hosts: db
+  become: true
+  roles:
+    - mongodb
+
+- name: App servers
+  hosts: app
+  become: true
+  roles:
+    - items_app            # depends on nodejs
+
+- name: Load balancer
+  hosts: lb
+  become: true
+  roles:
+    - load_balancer        # depends on nginx

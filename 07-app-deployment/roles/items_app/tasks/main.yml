@@ -1,0 +1,79 @@
+---
+# `become_user: items` (below) makes Ansible switch from `ansible` to ANOTHER
+# unprivileged user. To hand its temporary files over safely it needs ACLs.
+- name: Install acl (needed to become an unprivileged user)
+  ansible.builtin.apt:
+    name: acl
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the service account
+  ansible.builtin.user:
+    name: "{{ items_app_user }}"
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+
+- name: Create the application directory
+  ansible.builtin.file:
+    path: "{{ items_app_dir }}"
+    state: directory
+    owner: "{{ items_app_user }}"
+    group: "{{ items_app_user }}"
+    mode: "0755"
+
+- name: Copy the application source
+  ansible.builtin.copy:
+    src: "{{ items_app_source }}"
+    dest: "{{ items_app_dir }}/"
+    owner: "{{ items_app_user }}"
+    group: "{{ items_app_user }}"
+    mode: u=rwX,g=rX,o=rX
+  register: items_app_code
+  notify: Restart items
+
+# "Only when the code changed" is not enough on its own: if a previous run
+# copied the code and then FAILED, the next run sees no change and would skip
+# npm. So also check for the file npm writes at the END of a successful install.
+- name: Did a previous npm install finish?
+  ansible.builtin.stat:
+    path: "{{ items_app_dir }}/node_modules/.package-lock.json"
+  register: items_app_modules
+
+- name: Install dependencies (when the code changed or they are missing)
+  ansible.builtin.command:
+    cmd: "{{ nodejs_install_dir }}/bin/npm ci --omit=dev --no-audit --no-fund"
+    chdir: "{{ items_app_dir }}"
+  environment:
+    PATH: "{{ nodejs_install_dir }}/bin:{{ ansible_env.PATH }}"
+    npm_config_cache: "{{ items_app_dir }}/.npm-cache"   # the service user has no home directory
+  become_user: "{{ items_app_user }}"
+  when: items_app_code is changed or not items_app_modules.stat.exists
+  notify: Restart items
+
+- name: Install the systemd unit
+  ansible.builtin.template:
+    src: items.service.j2
+    dest: /etc/systemd/system/items.service
+    mode: "0644"
+  notify: Restart items
+
+- name: Make sure the app runs
+  ansible.builtin.systemd_service:
+    name: items
+    state: started
+    enabled: true
+    daemon_reload: true
+
+- name: Apply a pending restart now
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait until the app answers
+  ansible.builtin.uri:
+    url: "http://localhost:{{ items_app_port }}/items"
+    status_code: 200
+  register: items_app_health
+  until: items_app_health.status == 200
+  retries: 15
+  delay: 2

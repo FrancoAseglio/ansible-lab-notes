@@ -1,0 +1,8 @@
+---
+galaxy_info:
+  author: you
+  description: The items Node.js app as a systemd service
+  license: MIT
+  min_ansible_version: "2.18"
+dependencies:
+  - role: nodejs

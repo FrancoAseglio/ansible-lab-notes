@@ -1,0 +1,5 @@
+---
+# The release running on the app servers. It lives in "all" because the backup
+# play on db1 uses it too. Step 4 changes it and runs deploy.yml. Keeping it
+# here (not in -e) means site.yml and deploy.yml always agree on what should run.
+items_app_release: "1"

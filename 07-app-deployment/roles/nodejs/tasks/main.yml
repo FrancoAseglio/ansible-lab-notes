@@ -1,0 +1,32 @@
+---
+# The official Node.js build for this server's CPU, chosen from a fact.
+- name: Map the CPU architecture to Node.js naming
+  ansible.builtin.set_fact:
+    nodejs_arch: "{{ {'x86_64': 'x64', 'aarch64': 'arm64'}[ansible_facts['architecture']] }}"
+
+- name: Download Node.js {{ nodejs_version }}, verified against the official checksums
+  ansible.builtin.get_url:
+    url: "https://nodejs.org/dist/v{{ nodejs_version }}/node-v{{ nodejs_version }}-linux-{{ nodejs_arch }}.tar.xz"
+    dest: "/tmp/node-v{{ nodejs_version }}-linux-{{ nodejs_arch }}.tar.xz"
+    checksum: "sha256:https://nodejs.org/dist/v{{ nodejs_version }}/SHASUMS256.txt"
+    mode: "0644"
+
+- name: Install xz (needed to unpack .tar.xz)
+  ansible.builtin.apt:
+    name: xz-utils
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Unpack Node.js into {{ nodejs_install_dir }}
+  ansible.builtin.unarchive:
+    src: "/tmp/node-v{{ nodejs_version }}-linux-{{ nodejs_arch }}.tar.xz"
+    dest: /opt
+    remote_src: true                    # the archive is already ON the server
+    creates: "/opt/node-v{{ nodejs_version }}-linux-{{ nodejs_arch }}/bin/node"
+
+- name: Point {{ nodejs_install_dir }} at this version
+  ansible.builtin.file:
+    src: "/opt/node-v{{ nodejs_version }}-linux-{{ nodejs_arch }}"
+    dest: "{{ nodejs_install_dir }}"
+    state: link

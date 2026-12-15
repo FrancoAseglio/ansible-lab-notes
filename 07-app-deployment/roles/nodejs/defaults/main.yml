@@ -1,0 +1,3 @@
+---
+nodejs_version: "22.24.0"
+nodejs_install_dir: /opt/node

@@ -1,0 +1,45 @@
+---
+# Third-party software from its vendor's own apt repository, the modern way:
+# a deb822 .sources file with the signing key next to it.
+- name: Install what deb822_repository needs on the server
+  ansible.builtin.apt:
+    name: python3-debian
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Add the MongoDB {{ mongodb_version }} apt repository
+  ansible.builtin.deb822_repository:
+    name: mongodb-org-{{ mongodb_version }}
+    types: deb
+    uris: https://repo.mongodb.org/apt/ubuntu
+    suites: "{{ ansible_facts['distribution_release'] }}/mongodb-org/{{ mongodb_version }}"
+    components: multiverse
+    signed_by: https://pgp.mongodb.com/server-{{ mongodb_version }}.asc
+
+- name: Install MongoDB
+  ansible.builtin.apt:
+    name: mongodb-org
+    state: present
+    update_cache: true
+
+- name: Configure mongod
+  ansible.builtin.template:
+    src: mongod.conf.j2
+    dest: /etc/mongod.conf
+    mode: "0644"
+  notify: Restart mongod
+
+- name: Make sure mongod runs
+  ansible.builtin.service:
+    name: mongod
+    state: started
+    enabled: true
+
+- name: Apply a pending restart now
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait until MongoDB accepts connections
+  ansible.builtin.wait_for:
+    port: "{{ mongodb_port }}"
+    timeout: 60

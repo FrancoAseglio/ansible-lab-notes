@@ -1,0 +1,20 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Items app (Node.js)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User={{ items_app_user }}
+WorkingDirectory={{ items_app_dir }}
+Environment=APP_PORT_INTERNAL={{ items_app_port }}
+Environment=MONGO_HOST={{ items_app_db_host }}
+Environment=MONGO_PORT={{ hostvars[items_app_db_host]['mongodb_port'] | default(27017) }}
+Environment=MONGO_DB={{ items_app_db_name }}
+Environment=ITEMS_RELEASE={{ items_app_release }}
+ExecStart={{ nodejs_install_dir }}/bin/node server.js
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

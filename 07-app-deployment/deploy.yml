@@ -1,0 +1,55 @@
+---
+# A rolling deploy of a new release: back up once, then update ONE app server
+# at a time, taking it out of the load balancer while it restarts.
+#
+#   1. set items_app_release in group_vars/all.yml
+#   2. ansible-playbook deploy.yml
+
+- name: Back up the database before touching anything
+  hosts: db
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Dump all databases to /srv/backups/<release>
+      ansible.builtin.command:
+        cmd: mongodump --quiet --out /srv/backups/before-release-{{ items_app_release }}
+        creates: /srv/backups/before-release-{{ items_app_release }}
+
+- name: Rolling update of the app servers
+  hosts: app
+  become: true
+  serial: 1                    # one host at a time: the other keeps serving
+  max_fail_percentage: 0       # one failed host stops the rollout
+
+  pre_tasks:
+    - name: Take this server out of the load balancer
+      ansible.builtin.lineinfile:
+        path: /etc/nginx/nginx.conf
+        regexp: '^(\s*)server {{ inventory_hostname }}:3000;'
+        line: '\1server {{ inventory_hostname }}:3000 down;'
+        backrefs: true
+      delegate_to: "{{ groups['lb'] | first }}"    # this task runs ON lb1
+
+    - name: Reload the load balancer
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
+      delegate_to: "{{ groups['lb'] | first }}"
+
+  roles:
+    - items_app                # restarts the app if the release changed
+
+  post_tasks:
+    - name: Put this server back into the load balancer
+      ansible.builtin.lineinfile:
+        path: /etc/nginx/nginx.conf
+        regexp: '^(\s*)server {{ inventory_hostname }}:3000 down;'
+        line: '\1server {{ inventory_hostname }}:3000;'
+        backrefs: true
+      delegate_to: "{{ groups['lb'] | first }}"
+
+    - name: Reload the load balancer
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
+      delegate_to: "{{ groups['lb'] | first }}"
