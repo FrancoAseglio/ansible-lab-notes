@@ -1,0 +1,18 @@
+---
+# Step 1 and 2: where does each value come from?
+- name: Show variables and their precedence
+  hosts: all
+  gather_facts: false       # not needed here: faster
+
+  vars:
+    greeting: "hello from the play"   # play vars beat inventory vars
+
+  tasks:
+    - name: Show the values this host sees
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }}: app_port={{ app_port }} env={{ deploy_env }} node_env={{ node_env | default('not set') }}"
+
+    - name: Magic variables (always there, set by Ansible itself)
+      ansible.builtin.debug:
+        msg: "groups={{ group_names }}, first app server={{ groups['app'] | first }}"
+      run_once: true

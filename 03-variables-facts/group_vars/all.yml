@@ -1,0 +1,7 @@
+---
+# Variables for EVERY host. Ansible loads group_vars/<group>.yml automatically,
+# for every group a host belongs to. "all" is the weakest group.
+app_name: items
+app_port: 3000
+mongo_port: 27017
+deploy_env: dev

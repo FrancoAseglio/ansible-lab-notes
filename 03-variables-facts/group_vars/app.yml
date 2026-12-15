@@ -1,0 +1,4 @@
+---
+# Only for hosts in [app]. A more specific group beats "all".
+app_port: 3100
+node_env: production

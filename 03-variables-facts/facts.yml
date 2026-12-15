@@ -1,0 +1,31 @@
+---
+# Step 3: facts, gathered from each host at the start of the play.
+- name: Explore facts
+  hosts: all
+  # gather_facts: true is the default
+
+  tasks:
+    - name: A few facts
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }} runs {{ ansible_facts['distribution'] }}
+          {{ ansible_facts['distribution_version'] }} on {{ ansible_facts['architecture'] }},
+          {{ ansible_facts['processor_vcpus'] }} vCPUs, {{ ansible_facts['memtotal_mb'] }} MB,
+          IP {{ ansible_facts['default_ipv4']['address'] }}
+
+    - name: Run a command and keep its result
+      ansible.builtin.command: df -h /
+      register: disk
+      changed_when: false        # reading never changes anything: say so
+
+    - name: Use the registered result
+      ansible.builtin.debug:
+        msg: "rc={{ disk.rc }}, first line: {{ disk.stdout_lines[0] }}"
+
+    - name: Compute a value per host
+      ansible.builtin.set_fact:
+        is_big: "{{ ansible_facts['processor_vcpus'] | int >= 4 }}"
+
+    - name: Show it
+      ansible.builtin.debug:
+        var: is_big

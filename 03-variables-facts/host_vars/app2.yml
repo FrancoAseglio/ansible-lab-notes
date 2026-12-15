@@ -1,0 +1,3 @@
+---
+# Only for app2. Host variables beat group variables.
+app_port: 3200

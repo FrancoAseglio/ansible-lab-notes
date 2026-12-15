@@ -1,0 +1,48 @@
+---
+# Step 4: use what Ansible knows about OTHER hosts.
+# The app servers need the database server's IP address.
+
+- name: Collect facts from the database server
+  hosts: db
+  gather_facts: true
+  tasks: []                # nothing to do: the facts are the point
+
+- name: Write the app configuration
+  hosts: app
+  become: true
+  vars:
+    db_host: "{{ hostvars[groups['db'][0]]['ansible_facts']['default_ipv4']['address'] }}"
+
+  tasks:
+    - name: Create /etc/items
+      ansible.builtin.file:
+        path: /etc/items
+        state: directory
+        mode: "0755"
+
+    - name: Write the environment file
+      ansible.builtin.copy:
+        dest: /etc/items/app.env
+        mode: "0644"
+        content: |
+          # Managed by Ansible on {{ inventory_hostname }}
+          APP_NAME={{ app_name }}
+          APP_PORT_INTERNAL={{ app_port }}
+          NODE_ENV={{ node_env }}
+          MONGO_HOST={{ db_host }}
+          MONGO_PORT={{ mongo_port }}
+
+    - name: Create the custom facts directory
+      ansible.builtin.file:
+        path: /etc/ansible/facts.d
+        state: directory
+        mode: "0755"
+
+    - name: Install a custom fact
+      ansible.builtin.copy:
+        dest: /etc/ansible/facts.d/items.fact
+        mode: "0644"
+        content: |
+          [app]
+          port={{ app_port }}
+          env={{ deploy_env }}
