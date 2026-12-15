@@ -1,0 +1,33 @@
+# The lab SSH key pair (created by lab-env/setup.sh). The PRIVATE key gives
+# access to every lab server: never commit it.
+/lab-env/ssh/
+
+# Ansible's local cache and retry files
+.ansible/
+*.retry
+
+# Session 6: collections installed from requirements.yml
+/06-roles-collections/collections/
+
+# Session 8: vault passwords and the files you create and encrypt
+.vault-pass*
+/08-vault-secrets/group_vars/all/vault.yml
+/08-vault-secrets/host_vars/
+
+# Session 10: the copy you fix in Step 4
+/10-testing-linting/broken/tidy.yml
+
+# Session 11: people's private keys, created on your machine
+/11-security-hardening/.keys/
+
+# Session 12: Terraform working files, state and the generated inventory
+.terraform/
+*.tfstate
+*.tfstate.*
+*.auto.tfvars
+/12-terraform-and-ansible/inventory/hosts.ini
+# NOTE: .terraform.lock.hcl is NOT ignored on purpose: commit it.
+
+# Editors and OS
+.DS_Store
+*.swp
