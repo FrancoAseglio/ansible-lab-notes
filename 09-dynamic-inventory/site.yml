@@ -1,0 +1,55 @@
+---
+# Session 9: the same idea as Session 4 (nginx on the app servers, a load
+# balancer in front), but the list of app servers comes from Docker.
+
+- name: App servers
+  hosts: app
+  become: true
+  tasks:
+    - name: Install nginx
+      ansible.builtin.apt:
+        name: nginx
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: A page that says which server answered
+      ansible.builtin.copy:
+        dest: /var/www/html/index.html
+        content: "{{ inventory_hostname }} ({{ lab_ip }})\n"
+        mode: "0644"
+
+    - name: Start nginx now and at boot
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+- name: Load balancer
+  hosts: lb
+  become: true
+  tasks:
+    - name: Install nginx
+      ansible.builtin.apt:
+        name: nginx
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Load balancer configuration (one upstream line per app server)
+      ansible.builtin.template:
+        src: nginx-lb.conf.j2
+        dest: /etc/nginx/nginx.conf
+        mode: "0644"
+        validate: nginx -t -c %s
+      notify: Reload nginx
+
+    - name: Start nginx now and at boot
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+  handlers:
+    - name: Reload nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded

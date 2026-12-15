@@ -1,0 +1,34 @@
+# The lab servers, read live from Docker instead of written by hand.
+# The file name must end in docker.yml (or docker.yaml) for the plugin to accept it.
+plugin: community.docker.docker_containers
+
+# Reach the containers over SSH, like every other lab: ansible_host is
+# 127.0.0.1 and ansible_port is whatever host port Docker mapped to 22.
+connection_type: ssh
+private_ssh_port: 22
+default_ip: 127.0.0.1
+
+# Keep the full "docker inspect" data as host vars (docker_config, ...),
+# so filters, groups and compose can use it.
+verbose_output: true
+
+# Only containers that carry a lab.role label. Everything else on this
+# machine (kind clusters, other labs) is left out.
+filters:
+  - include: "'lab.role' in docker_config.Labels"
+  - exclude: true
+
+# One group per role: lab.role=app -> group "app".
+keyed_groups:
+  - key: docker_config.Labels['lab.role']
+    prefix: ""
+    separator: ""
+
+# Groups from a condition: true -> the host is in the group.
+groups:
+  web: docker_config.Labels['lab.role'] in ['lb', 'app']
+
+# Extra host vars, computed from the Docker data.
+compose:
+  lab_image: docker_config.Image
+  lab_ip: docker_networksettings.Networks['ansible-lab'].IPAddress

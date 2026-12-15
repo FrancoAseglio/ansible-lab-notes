@@ -1,0 +1,6 @@
+# Step 1: the docker_containers plugin with almost no settings.
+# Every container this Docker daemon runs becomes a host.
+plugin: community.docker.docker_containers
+
+# Reach containers with "docker exec" (no SSH, no network ports needed).
+connection_type: docker-cli

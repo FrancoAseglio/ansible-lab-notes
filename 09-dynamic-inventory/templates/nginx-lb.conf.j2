@@ -1,0 +1,24 @@
+# {{ ansible_managed }}
+user www-data;
+worker_processes 1;
+pid /run/nginx.pid;
+
+events {
+    worker_connections 512;
+}
+
+http {
+    upstream backends {
+{% for host in groups['app'] | sort %}
+        server {{ host }}:80;
+{% endfor %}
+    }
+
+    server {
+        listen 80 default_server;
+        location / {
+            proxy_pass http://backends;
+            add_header X-Upstream $upstream_addr always;
+        }
+    }
+}
