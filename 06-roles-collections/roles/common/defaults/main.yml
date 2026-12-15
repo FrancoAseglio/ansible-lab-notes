@@ -1,0 +1,8 @@
+---
+# defaults/: the role's settings, at the LOWEST precedence.
+# Anything in group_vars, host_vars or the play overrides them.
+common_packages:
+  - curl
+  - htop
+common_timezone: UTC
+common_motd_message: "Managed by Ansible. Changes made by hand will be overwritten."

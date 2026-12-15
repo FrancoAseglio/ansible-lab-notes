@@ -1,0 +1,30 @@
+# {{ ansible_managed }}
+user www-data;
+worker_processes {{ nginx_worker_processes }};
+pid /run/nginx.pid;
+
+events {
+    worker_connections 512;
+}
+
+http {
+    access_log /var/log/nginx/access.log;
+    error_log  /var/log/nginx/error.log;
+
+    upstream backends {
+{% if lb_method != 'round_robin' %}
+        {{ lb_method }};
+{% endif %}
+{% for host in groups[lb_backend_group] %}
+        server {{ host }}:{{ lb_backend_port }};
+{% endfor %}
+    }
+
+    server {
+        listen 80 default_server;
+        location / {
+            proxy_pass http://backends;
+            add_header X-Upstream $upstream_addr always;
+        }
+    }
+}

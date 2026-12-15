@@ -1,0 +1,9 @@
+---
+galaxy_info:
+  author: you
+  description: A per-host home page served by nginx
+  license: MIT
+  min_ansible_version: "2.18"
+# A dependency runs BEFORE this role, automatically.
+dependencies:
+  - role: nginx

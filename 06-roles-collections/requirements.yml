@@ -1,0 +1,7 @@
+---
+# Content this project needs from Ansible Galaxy, with pinned versions.
+# Install into ./collections with:
+#   ansible-galaxy collection install -r requirements.yml -p ./collections
+collections:
+  - name: community.general
+    version: "13.5.2"

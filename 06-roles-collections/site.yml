@@ -1,0 +1,22 @@
+---
+# The whole site, as roles. Compare with ../04-templates-handlers/site.yml.
+
+- name: Baseline for every server
+  hosts: all
+  become: true
+  roles:
+    - common
+
+- name: App servers
+  hosts: app
+  become: true
+  roles:
+    - web_page           # pulls in nginx through its dependency
+
+- name: Load balancer
+  hosts: lb
+  become: true
+  roles:
+    - role: load_balancer
+      vars:
+        lb_method: round_robin

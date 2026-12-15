@@ -1,0 +1,6 @@
+---
+# Handlers of a role can be notified by any role that runs after it.
+- name: Reload nginx
+  ansible.builtin.service:
+    name: nginx
+    state: reloaded

@@ -1,0 +1,3 @@
+---
+# Overrides of role DEFAULTS for this project.
+common_timezone: Europe/Rome

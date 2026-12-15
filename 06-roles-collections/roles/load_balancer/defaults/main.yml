@@ -1,0 +1,4 @@
+---
+lb_method: round_robin               # or: least_conn, ip_hash
+lb_backend_group: app                # which inventory group to balance across
+lb_backend_port: 80
