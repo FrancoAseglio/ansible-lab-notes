@@ -1,0 +1,13 @@
+# A tiny HTTP service that takes 8 seconds to start answering, like a real
+# app that warms up. Used by health.yml to practise retries.
+[Unit]
+Description=Slow-starting demo API
+After=network.target
+
+[Service]
+ExecStartPre=/bin/sleep 8
+ExecStart=/usr/bin/python3 -m http.server 9000 --directory /srv
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

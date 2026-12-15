@@ -1,0 +1,49 @@
+---
+- name: Users and packages, driven by data
+  hosts: all
+  become: true
+
+  tasks:
+    # A loop over a list of dictionaries: item is one person.
+    - name: Manage team accounts
+      ansible.builtin.user:
+        name: "{{ item.name }}"
+        shell: "{{ item.shell }}"
+        groups: "{{ ['sudo'] if item.role == 'admin' else [] }}"
+        append: true
+        state: "{{ item.state | default('present') }}"
+        remove: "{{ item.state | default('present') == 'absent' }}"
+      loop: "{{ team }}"
+      loop_control:
+        label: "{{ item.name }} ({{ item.state | default('present') }})"   # shorter output
+
+    # No loop needed: apt accepts a list, and installs it in ONE transaction.
+    - name: Install base packages
+      ansible.builtin.apt:
+        name: "{{ base_packages }}"
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    # A loop AND a condition: `when` is checked for EACH item.
+    # group_names holds every group of this host (app1: app, backend).
+    - name: Install the packages of each group this host belongs to
+      ansible.builtin.apt:
+        name: "{{ group_packages[item] }}"
+        state: present
+      loop: "{{ group_names }}"
+      when: item in group_packages and group_packages[item] | length > 0
+
+    # A condition on a fact.
+    - name: Only on Debian-family systems
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} is {{ ansible_facts['os_family'] }}: apt is the right tool here"
+      when: ansible_facts['os_family'] == 'Debian'
+
+    # A condition on group membership.
+    - name: Only on the database server
+      ansible.builtin.file:
+        path: /srv/backups
+        state: directory
+        mode: "0750"
+      when: "'db' in group_names"

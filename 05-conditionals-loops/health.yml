@@ -1,0 +1,32 @@
+---
+- name: Start a slow service and wait until it really answers
+  hosts: app1
+  become: true
+
+  tasks:
+    - name: Install the unit file
+      ansible.builtin.copy:
+        src: files/slow-api.service
+        dest: /etc/systemd/system/slow-api.service
+        mode: "0644"
+
+    - name: Restart it (always, for the demo)
+      ansible.builtin.systemd_service:
+        name: slow-api
+        state: restarted
+        daemon_reload: true
+        no_block: true          # do not wait for systemd: return at once, like a slow app would
+
+    # until + retries + delay: repeat a task until a condition is true.
+    - name: Wait for HTTP 200
+      ansible.builtin.uri:
+        url: http://localhost:9000/
+        status_code: 200
+      register: api
+      until: api.status == 200
+      retries: 10
+      delay: 2
+
+    - name: Report
+      ansible.builtin.debug:
+        msg: "Answered after {{ api.attempts }} attempt(s)"

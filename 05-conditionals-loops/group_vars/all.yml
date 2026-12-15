@@ -1,0 +1,27 @@
+---
+# The team: one entry per person. Loops in users.yml turn this into accounts.
+team:
+  - name: ana
+    role: admin
+    shell: /bin/bash
+  - name: bruno
+    role: dev
+    shell: /bin/bash
+  - name: carla
+    role: dev
+    shell: /bin/bash
+    state: absent          # left the team: the account must be removed
+  - name: diego
+    role: ops
+    shell: /bin/sh
+
+# Packages for every server, plus extra ones per inventory group.
+base_packages:
+  - curl
+  - htop
+  - jq
+
+group_packages:
+  lb: [nginx]
+  app: [git]
+  db: []

@@ -1,0 +1,52 @@
+---
+- name: Deciding what counts as failure, and recovering from it
+  hosts: app1
+  become: true
+  gather_facts: false
+
+  tasks:
+    # grep exits 1 when it finds nothing. That is an answer, not an error.
+    - name: Is the user ana in the sudo group?
+      ansible.builtin.command: grep -E '^sudo:.*\bana\b' /etc/group
+      register: ana_sudo
+      changed_when: false
+      failed_when: ana_sudo.rc not in [0, 1]
+
+    - name: Tell us
+      ansible.builtin.debug:
+        msg: "ana is {{ 'a' if ana_sudo.rc == 0 else 'NOT a' }} sudoer on {{ inventory_hostname }}"
+
+    # block / rescue / always: try, recover, clean up.
+    - name: Install a pinned version, with a fallback
+      block:
+        - name: Try an exact version that does not exist
+          ansible.builtin.apt:
+            name: jq=0.0.0-does-not-exist
+            state: present
+
+        - name: Never reached if the task above fails
+          ansible.builtin.debug:
+            msg: pinned version installed
+
+      rescue:
+        - name: Fall back to the distribution version
+          ansible.builtin.apt:
+            name: jq
+            state: present
+
+        - name: Record what happened
+          ansible.builtin.debug:
+            msg: "Pinned install failed ({{ ansible_failed_task.name }}), used the default jq instead"
+
+      always:
+        - name: Runs in every case
+          ansible.builtin.command: jq --version
+          register: jq_version
+          changed_when: false
+
+    - name: Final state
+      ansible.builtin.assert:
+        that:
+          - jq_version.rc == 0
+          - "'jq-' in jq_version.stdout"
+        success_msg: "jq is installed: {{ jq_version.stdout }}"
