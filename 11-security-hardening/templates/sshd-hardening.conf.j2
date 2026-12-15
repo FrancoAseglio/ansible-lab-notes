@@ -1,0 +1,16 @@
+# {{ ansible_managed }}
+# sshd uses the FIRST value it reads for each setting, and reads the files in
+# sshd_config.d/ in name order. "05-" comes before the image's "10-lab.conf".
+
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+
+AllowGroups {{ ssh_login_group }}
+
+MaxAuthTries 3
+LoginGraceTime 30
+X11Forwarding no
+AllowAgentForwarding no
+AllowTcpForwarding no

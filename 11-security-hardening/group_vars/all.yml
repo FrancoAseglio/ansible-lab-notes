@@ -1,0 +1,17 @@
+---
+# People who log in to the servers. "state: absent" removes the account,
+# its home folder and its keys. Keys are created on your machine (in
+# .keys/, gitignored) the first time harden.yml runs.
+people:
+  - name: alice
+    sudo: true
+  - name: bob
+    sudo: false
+
+# Only members of this group may log in over SSH (AllowGroups).
+ssh_login_group: ssh-users
+
+# Accounts that must keep SSH access even though they are not in "people".
+# Leave "ansible" out and Ansible locks itself out (Step 5).
+ssh_service_accounts:
+  - ansible

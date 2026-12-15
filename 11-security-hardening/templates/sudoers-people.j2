@@ -1,0 +1,4 @@
+# {{ ansible_managed }}
+{% for person in people | selectattr('state', 'undefined') | selectattr('sudo') %}
+{{ person.name }} ALL=(ALL:ALL) ALL
+{% endfor %}

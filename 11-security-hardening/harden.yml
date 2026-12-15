@@ -1,0 +1,120 @@
+---
+# Session 11: baseline hardening for every server.
+#   1. one SSH key pair per person, created on your machine
+#   2. accounts, keys (and nothing but those keys), sudo rights
+#   3. sshd settings, validated before they are used
+
+- name: Create the people's SSH keys on this machine
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  # Keys are needed even for a --check run (the next play reads them), and
+  # creating them only touches this machine. So never skip these two tasks.
+  tasks:
+    - name: Key folder (outside git)
+      ansible.builtin.file:
+        path: "{{ playbook_dir }}/.keys"
+        state: directory
+        mode: "0700"
+      check_mode: false
+
+    - name: One key pair per person
+      community.crypto.openssh_keypair:
+        path: "{{ playbook_dir }}/.keys/{{ item.name }}"
+        type: ed25519
+        comment: "{{ item.name }}@ansible-lab"
+      check_mode: false
+      loop: "{{ people | rejectattr('state', 'defined') }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+- name: Harden every server
+  hosts: all
+  become: true
+  tasks:
+    - name: Group allowed to log in over SSH
+      ansible.builtin.group:
+        name: "{{ ssh_login_group }}"
+        state: present
+
+    - name: Service accounts keep SSH access
+      ansible.builtin.user:
+        name: "{{ item }}"
+        groups: ["{{ ssh_login_group }}"]
+        append: true
+      loop: "{{ ssh_service_accounts }}"
+
+    - name: People's accounts
+      ansible.builtin.user:
+        name: "{{ item.name }}"
+        state: "{{ item.state | default('present') }}"
+        shell: /bin/bash
+        groups: ["{{ ssh_login_group }}"]
+        append: true
+        remove: true        # with state=absent: delete the home folder too
+      loop: "{{ people }}"
+      loop_control:
+        label: "{{ item.name }}: {{ item.state | default('present') }}"
+
+    - name: Each person has exactly one authorized key, theirs
+      ansible.posix.authorized_key:
+        user: "{{ item.name }}"
+        key: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/.keys/' ~ item.name ~ '.pub') }}"
+        exclusive: true     # removes every other key in that file
+      loop: "{{ people | rejectattr('state', 'defined') }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Sudo rights (checked with visudo before it is put in place)
+      ansible.builtin.template:
+        src: sudoers-people.j2
+        dest: /etc/sudoers.d/people       # no dot in the name: sudo ignores files with one
+        owner: root
+        group: root
+        mode: "0440"
+        validate: visudo -cf %s
+
+    - name: Read the members of the SSH login group
+      ansible.builtin.getent:
+        database: group
+        key: "{{ ssh_login_group }}"
+
+    - name: Guard against a lockout - the account Ansible logs in with must be allowed in
+      ansible.builtin.assert:
+        that:
+          - login_user in getent_group[ssh_login_group][2].split(',')
+        fail_msg: >-
+          '{{ login_user }}' is not in group '{{ ssh_login_group }}'. With
+          AllowGroups {{ ssh_login_group }}, Ansible could not log in again.
+          Add it to ssh_service_accounts.
+        quiet: true
+      tags: [guard]
+      vars:
+        # The SSH login user (not ansible_user_id: with become that is root).
+        login_user: "{{ ansible_user | default(lookup('ansible.builtin.config', 'DEFAULT_REMOTE_USER')) }}"
+
+    - name: SSH server settings (checked with sshd -t before it is put in place)
+      ansible.builtin.template:
+        src: sshd-hardening.conf.j2
+        dest: /etc/ssh/sshd_config.d/05-hardening.conf
+        owner: root
+        group: root
+        mode: "0644"
+        validate: sshd -t -f %s
+      notify: Reload sshd
+
+    - name: Apply the new SSH settings now
+      ansible.builtin.meta: flush_handlers
+
+    - name: Drop the open SSH connection, so the next task logs in from scratch
+      ansible.builtin.meta: reset_connection
+
+    - name: Prove that Ansible can still log in
+      ansible.builtin.wait_for_connection:
+        timeout: 10
+
+  handlers:
+    - name: Reload sshd
+      ansible.builtin.service:
+        name: ssh
+        state: reloaded
