@@ -1,0 +1,67 @@
+---
+- name: App servers - nginx with a page rendered per host
+  hosts: app
+  become: true
+
+  tasks:
+    - name: Install nginx
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Render the home page
+      ansible.builtin.template:
+        src: templates/index.html.j2
+        dest: /var/www/html/index.html
+        mode: "0644"
+
+    - name: Make sure nginx runs
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+- name: Load balancer - nginx in front of the app servers
+  hosts: lb
+  become: true
+
+  tasks:
+    - name: Install nginx
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Render the load balancer configuration
+      ansible.builtin.template:
+        src: templates/nginx-lb.conf.j2
+        dest: /etc/nginx/nginx.conf
+        mode: "0644"
+        validate: nginx -t -c %s      # test the NEW file before it replaces the old one
+        backup: true                  # keep a timestamped copy of the old file
+      notify: Reload nginx            # run the handler, but only if this task CHANGED
+
+    - name: Make sure nginx runs
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+    # Handlers normally run at the END of the play. Run them now, so the
+    # check below tests the NEW configuration, not the old one.
+    - name: Run pending handlers now
+      ansible.builtin.meta: flush_handlers
+
+    - name: Check that the load balancer answers
+      ansible.builtin.uri:
+        url: http://localhost/
+        status_code: 200
+
+  handlers:
+    - name: Reload nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded

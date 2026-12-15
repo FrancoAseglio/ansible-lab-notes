@@ -1,0 +1,14 @@
+{# templates/index.html.j2 - one page per app server. Jinja2 comments like this one are not copied. #}
+<!DOCTYPE html>
+<html>
+<head><title>{{ site_title }} - {{ inventory_hostname }}</title></head>
+<body>
+  <h1>{{ site_title }}</h1>
+  <p>Served by <b>{{ inventory_hostname }}</b> ({{ ansible_facts['default_ipv4']['address'] }}),
+     {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}.</p>
+{% if ansible_facts['processor_vcpus'] | int > 2 %}
+  <p>This server has {{ ansible_facts['processor_vcpus'] }} vCPUs.</p>
+{% endif %}
+  <p>Other app servers: {{ groups['app'] | difference([inventory_hostname]) | join(', ') }}</p>
+</body>
+</html>

@@ -1,0 +1,7 @@
+---
+# Load-balancer settings, used by templates/nginx-lb.conf.j2.
+lb_method: round_robin          # or: least_conn, ip_hash
+lb_worker_processes: 1
+lb_worker_connections: 512
+lb_backend_port: 80
+site_title: Items lab

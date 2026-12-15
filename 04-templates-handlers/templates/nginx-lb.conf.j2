@@ -1,0 +1,35 @@
+# {{ ansible_managed }}
+# Rendered from templates/nginx-lb.conf.j2 for {{ inventory_hostname }}.
+
+user www-data;
+worker_processes {{ lb_worker_processes }};   # 1 in the lab: one round-robin counter, easy to watch
+pid /run/nginx.pid;
+
+events {
+    worker_connections {{ lb_worker_connections }};
+}
+
+http {
+    access_log /var/log/nginx/access.log;
+    error_log  /var/log/nginx/error.log;
+
+    upstream app_servers {
+{% if lb_method != 'round_robin' %}
+        {{ lb_method }};
+{% endif %}
+{% for host in groups['app'] %}
+        server {{ host }}:{{ lb_backend_port }};
+{% endfor %}
+    }
+
+    server {
+        listen 80 default_server;
+
+        location / {
+            proxy_pass http://app_servers;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            add_header X-Upstream $upstream_addr always;
+        }
+    }
+}
