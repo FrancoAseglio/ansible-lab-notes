@@ -1,0 +1,50 @@
+---
+# A playbook is a list of PLAYS. Each play maps a group of hosts to a list of
+# TASKS, and each task calls one module: the same modules as in Session 1.
+
+- name: Web server on the load balancer
+  hosts: lb
+  become: true            # every task in this play runs through sudo
+
+  tasks:
+    - name: Install nginx
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+        update_cache: true
+        cache_valid_time: 3600   # skip `apt update` if it ran in the last hour
+      tags: [packages]
+
+    - name: Deploy the home page
+      ansible.builtin.copy:
+        src: files/index.html
+        dest: /var/www/html/index.html
+        owner: root
+        group: root
+        mode: "0644"
+      tags: [content]
+
+    - name: Make sure nginx is running and starts at boot
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+- name: Base setup for the app servers
+  hosts: app
+  become: true
+
+  tasks:
+    - name: Create the deploy user
+      ansible.builtin.user:
+        name: deploy
+        shell: /bin/bash
+        create_home: true
+
+    - name: Create the application directory
+      ansible.builtin.file:
+        path: /opt/items
+        state: directory
+        owner: deploy
+        group: deploy
+        mode: "0755"
