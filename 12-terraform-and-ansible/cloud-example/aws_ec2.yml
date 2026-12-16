@@ -1,0 +1,27 @@
+# Step 6 (read only, needs an AWS account to run): the cloud version of
+# this session. Terraform tags the EC2 instances it creates, for example
+#   tags = { Project = "items", Role = "web" }
+# and this inventory finds them by those tags. No inventory file is passed
+# from Terraform to Ansible: the cloud API is the hand-off.
+plugin: amazon.aws.aws_ec2
+regions:
+  - eu-south-1
+
+# Only running instances of this project.
+filters:
+  tag:Project: items
+  instance-state-name: running
+
+# Tag Role=web -> group "web", Role=lb -> group "lb": the same groups site.yml uses.
+keyed_groups:
+  - key: ec2_tags.Role
+    prefix: ""
+    separator: ""
+
+# Connect to the private IP (through a bastion or a VPN) and name hosts by tag.
+hostnames:
+  - tag:Name
+  - private-ip-address
+compose:
+  ansible_host: private_ip_address
+  container_id: instance_id      # site.yml prints it on the page

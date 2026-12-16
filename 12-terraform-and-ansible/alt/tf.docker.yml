@@ -1,0 +1,17 @@
+# Step 5: the same servers, found by their Docker labels instead of the
+# file Terraform writes (the Session 9 approach). Try it with:
+#   ansible-inventory -i alt/tf.docker.yml --graph
+plugin: community.docker.docker_containers
+connection_type: ssh
+private_ssh_port: 22
+default_ip: 127.0.0.1
+verbose_output: true
+filters:
+  - include: "docker_config.Labels['lab.stack'] | default('') == 'terraform'"
+  - exclude: true
+keyed_groups:
+  - key: docker_config.Labels['lab.role']
+    prefix: ""
+    separator: ""
+compose:
+  container_id: docker_id[:12]     # same 12 characters Terraform writes

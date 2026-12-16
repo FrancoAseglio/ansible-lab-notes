@@ -1,0 +1,63 @@
+---
+# Session 12: configure whatever Terraform created. The play only knows the
+# groups "web" and "lb"; how many servers there are comes from the inventory.
+
+- name: Wait until every server accepts SSH
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Wait for SSH (new servers need a few seconds to boot)
+      ansible.builtin.wait_for_connection:
+        timeout: 60
+
+- name: Web servers
+  hosts: web
+  become: true
+  tasks:
+    - name: Install nginx
+      ansible.builtin.apt:
+        name: nginx
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: A page that says which server answered
+      ansible.builtin.copy:
+        dest: /var/www/html/index.html
+        content: "{{ inventory_hostname }} (container {{ container_id }})\n"
+        mode: "0644"
+
+    - name: Start nginx now and at boot
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+- name: Load balancer
+  hosts: lb
+  become: true
+  tasks:
+    - name: Install nginx
+      ansible.builtin.apt:
+        name: nginx
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Load balancer configuration (one upstream line per web server)
+      ansible.builtin.template:
+        src: nginx-lb.conf.j2
+        dest: /etc/nginx/nginx.conf
+        mode: "0644"
+        validate: nginx -t -c %s
+      notify: Reload nginx
+
+    - name: Start nginx now and at boot
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+  handlers:
+    - name: Reload nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
