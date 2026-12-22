@@ -2,21 +2,19 @@
 
 **Work from this directory:** `cd 02-first-playbook`
 
-**Goal:** turn Session 1's one-off commands into a **playbook**: a file you
-can review, version and run again. Read the output (task by task, then the
-**recap**), prove idempotence, and run only part of a playbook with `--limit`,
-`--tags` and `--start-at-task`.
+**Goal:** turn Session 1's one-off commands into a **playbook**: a file you can review, version and run again.  
+Read the output (task by task, then the **recap**), prove idempotence, and run only part of a playbook with `--limit`, `--tags` and `--start-at-task`.
 
-**Starting state:** fresh lab servers (`../lab-env/reset.sh`).
-**Ending state:** nginx on `lb1` serving the lab page on `localhost:8080`;
-user `deploy` and `/opt/items` on both app servers.
+**Starting state:** fresh lab servers (`../lab-env/reset.sh`).  
+**Ending state:** nginx on `lb1` serving the lab page on `localhost:8080`; user `deploy` and `/opt/items` on both app servers.
 
-Read `site.yml`. It has two plays, and every task is commented.
+Read `site.yml`.  
+It has two plays, and every task is commented.
 
 ## Golden rule
 
-Before running a playbook on hosts you care about, run it with
-**`--check --diff`** and read what it would change. Know its limits (Step 2).
+Before running a playbook on hosts you care about, run it with **`--check --diff`** and read what it would change.  
+Know its limits (Step 2).
 
 ## Prerequisites
 
@@ -48,19 +46,16 @@ Before running a playbook on hosts you care about, run it with
 
 - `--syntax-check` prints only `playbook: site.yml`. No errors.
 - `--list-hosts` shows play #1 → `lb1`, and play #2 → `app1`, `app2`.
-- `--list-tasks` shows each play with its tasks and their **tags**:
-  `Install nginx  TAGS: [packages]`, `Deploy the home page  TAGS: [content]`.
+- `--list-tasks` shows each play with its tasks and their **tags**: `Install nginx  TAGS: [packages]`, `Deploy the home page  TAGS: [content]`.
 
 **Why**
 
-A playbook is YAML: a list of **plays**. A play says *which hosts* (`hosts:`),
-*how* (`become: true`), and *what* (`tasks:`). Each task has a `name` (what
-you will read in the output) and calls **one module** with its arguments,
-the same modules as `ansible -m`.
+A playbook is YAML: a list of **plays**.  
+A play says *which hosts* (`hosts:`), *how* (`become: true`), and *what* (`tasks:`).  
+Each task has a `name` (what you will read in the output) and calls **one module** with its arguments, the same modules as `ansible -m`.
 
-Modules are written with their **fully qualified name**,
-`ansible.builtin.apt`, rather than just `apt`. This makes clear which
-collection a module comes from (Session 6).
+Modules are written with their **fully qualified name**, `ansible.builtin.apt`, rather than just `apt`.  
+This makes clear which collection a module comes from (Session 6).
 
 ---
 
@@ -72,20 +67,18 @@ collection a module comes from (Session 6).
 
 **Expect**
 
-- `TASK [Gathering Facts]` → `ok`, then `TASK [Install nginx]` →
-  `fatal: [lb1]: FAILED! => ... "msg": "No package matching 'nginx' is available"`.
+- `TASK [Gathering Facts]` → `ok`, then `TASK [Install nginx]` → `fatal: [lb1]: FAILED! => ... "msg": "No package matching 'nginx' is available"`.
 - The second play **never runs**: the recap lists only `lb1` with `failed=1`.
 
 **Why**
 
-Check mode asks each module what it **would** do. On a fresh server the apt
-package list is empty, and `update_cache: true` is not actually run in check
-mode, so the module looks in an empty list and fails. Check mode cannot
-predict steps that depend on earlier steps **really** happening. Treat its
-output as a good preview, not a guarantee.
+Check mode asks each module what it **would** do.  
+On a fresh server the apt package list is empty, and `update_cache: true` is not actually run in check mode, so the module looks in an empty list and fails.  
+Check mode cannot predict steps that depend on earlier steps **really** happening.  
+Treat its output as a good preview, not a guarantee.
 
-The second play never started because **every** host of the first play
-failed. When no hosts are left, Ansible stops the whole run.
+The second play never started because **every** host of the first play failed.  
+When no hosts are left, Ansible stops the whole run.
 
 ---
 
@@ -100,22 +93,18 @@ failed. When no hosts are left, Ansible stops the whole run.
 
 **Expect**
 
-- First run: `TASK [Gathering Facts]`, then one line per task and host,
-  `changed: [lb1]`, `changed: [app1]`... ending with the **PLAY RECAP**:
-  `lb1 : ok=4 changed=3`, `app1 : ok=3 changed=2`, `app2 : ok=3 changed=2`.
+- First run: `TASK [Gathering Facts]`, then one line per task and host, `changed: [lb1]`, `changed: [app1]`... ending with the **PLAY RECAP**: `lb1 : ok=4 changed=3`, `app1 : ok=3 changed=2`, `app2 : ok=3 changed=2`.
 - `curl` returns the page with `<h1>Deployed by Ansible</h1>`.
 - Second run: the same tasks, all `ok`, and **`changed=0`** for every host.
 - Check mode now works and also reports `changed=0`.
 
 **Why**
 
-Read the **recap** first: `ok` = tasks that ran fine (changed or not),
-`changed` = tasks that modified something, plus `failed`, `unreachable`,
-`skipped`. On a correct, idempotent playbook, a second run is `changed=0`.
+Read the **recap** first: `ok` = tasks that ran fine (changed or not), `changed` = tasks that modified something, plus `failed`, `unreachable`, `skipped`.  
+On a correct, idempotent playbook, a second run is `changed=0`.  
 A playbook that always reports changes hides the changes that matter.
 
-**Gathering Facts** runs the `setup` module (Session 1) at the start of every
-play, so tasks can use facts (Session 3).
+**Gathering Facts** runs the `setup` module (Session 1) at the start of every play, so tasks can use facts (Session 3).
 
 ---
 
@@ -137,19 +126,17 @@ Then target hosts and tasks:
 
 **Expect**
 
-- `curl` prints `hacked`. The tagged run executes only `Deploy the home page`,
-  shows a diff (`-hacked`, `+<!DOCTYPE html>...`) and `changed: [lb1]`.
-  The page is back.
+- `curl` prints `hacked`. The tagged run executes only `Deploy the home page`, shows a diff (`-hacked`, `+<!DOCTYPE html>...`) and `changed: [lb1]`. The page is back.
 - `--limit app1`: play #1 says `skipping: no hosts matched`, and play #2 runs only on `app1`.
 - `--start-at-task`: only `Gathering Facts` and `Create the application directory` run.
 
 **Why**
 
-Running the playbook again **is** the fix for drift: it puts every managed
-file and setting back as declared. Unlike Terraform, Ansible keeps **no state**.
-Each run reads the servers as they are now, and only the tasks in the playbook
-matter. Delete a task, and Ansible simply stops caring about that thing. It
-does not remove it.
+Running the playbook again **is** the fix for drift: it puts every managed file and setting back as declared.  
+Unlike Terraform, Ansible keeps **no state**.  
+Each run reads the servers as they are now, and only the tasks in the playbook matter.  
+Delete a task, and Ansible simply stops caring about that thing.  
+It does not remove it.
 
 | Option | Limits by |
 |---|---|
@@ -174,15 +161,14 @@ Put a **file** where the directory should be on `app2` only, then run:
 **Expect**
 
 - `fatal: [app2]: FAILED! => ... "msg": "/opt/items already exists as a file"`.
-- The recap: `app1 : ok=3 changed=0 failed=0` but `app2 : ok=2 failed=1`.
-  `app1` finished. `app2` stopped at the failing task.
+- The recap: `app1 : ok=3 changed=0 failed=0` but `app2 : ok=2 failed=1`. `app1` finished. `app2` stopped at the failing task.
 - After removing the file, the next run fixes `app2` (`changed=1`).
 
 **Why**
 
-A failed task removes **that host** from the rest of the run. The others go
-on. The recap tells you exactly who is in which state, and since the playbook
-is idempotent, the fix is to correct the cause and **run it again**.
+A failed task removes **that host** from the rest of the run.  
+The others go on.  
+The recap tells you exactly who is in which state, and since the playbook is idempotent, the fix is to correct the cause and **run it again**.
 
 ---
 
@@ -217,8 +203,6 @@ Session 3 (`../03-variables-facts/`) starts from fresh servers.
 
 ## Stretch ideas
 
-- Add a third play for `db` that installs `htop` and sets the timezone with
-  `community.general.timezone`.
-- Add a task that removes the default nginx page `index.nginx-debian.html`
-  (`state: absent`). Run it twice.
+- Add a third play for `db` that installs `htop` and sets the timezone with `community.general.timezone`.
+- Add a task that removes the default nginx page `index.nginx-debian.html` (`state: absent`). Run it twice.
 - Run with `-v`, then `-vvv`, and find the SSH command Ansible uses.

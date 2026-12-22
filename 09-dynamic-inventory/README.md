@@ -2,21 +2,17 @@
 
 **Work from this directory:** `cd 09-dynamic-inventory`
 
-**Goal:** stop writing the server list by hand. Ask Docker which servers
-exist, group them by a label, and let a new server join the load balancer
-just by being started, the same way cloud inventories read EC2 tags.
+**Goal:** stop writing the server list by hand.  
+Ask Docker which servers exist, group them by a label, and let a new server join the load balancer just by being started, the same way cloud inventories read EC2 tags.
 
-**Starting state:** fresh lab servers.
-**Ending state:** `lb1` balancing `app1` and `app2`, with the list of app
-servers read from Docker on every run.
+**Starting state:** fresh lab servers.  
+**Ending state:** `lb1` balancing `app1` and `app2`, with the list of app servers read from Docker on every run.
 
-Read `inventory/docker.yml` first (the plugin configuration), then
-`inventory/groups.ini` and `site.yml`.
+Read `inventory/docker.yml` first (the plugin configuration), then `inventory/groups.ini` and `site.yml`.
 
 ## Golden rule
 
-**The inventory should describe what exists, not what you remember.** When
-servers come and go, the list must come from the system that creates them.
+**The inventory should describe what exists, not what you remember.** When servers come and go, the list must come from the system that creates them.
 
 ## Prerequisites
 
@@ -24,9 +20,8 @@ servers come and go, the list must come from the system that creates them.
     ansible-doc -t inventory community.docker.docker_containers | head -3
     docker ps                    # lb1, app1, app2, db1 running
 
-The lab servers carry a `lab.role` label (see `../lab-env/compose.yaml`).
-If `docker inspect lb1 --format '{{index .Config.Labels "lab.role"}}'` prints
-nothing, your servers are older than this session: run the bootstrap.
+The lab servers carry a `lab.role` label (see `../lab-env/compose.yaml`).  
+If `docker inspect lb1 --format '{{index .Config.Labels "lab.role"}}'` prints nothing, your servers are older than this session: run the bootstrap.
 
 ---
 
@@ -52,22 +47,15 @@ nothing, your servers are older than this session: run the bootstrap.
 
 **Expect**
 
-- `@ungrouped` lists `lb1`, `app1`, `app2`, `db1` **and every other container
-  on your machine** (a kind cluster, a leftover from another lab, ...).
-- `--host lb1` shows `ansible_connection: community.docker.docker` and
-  `ansible_host: lb1`. No port, no key, no IP.
+- `@ungrouped` lists `lb1`, `app1`, `app2`, `db1` **and every other container on your machine** (a kind cluster, a leftover from another lab, ...).
+- `--host lb1` shows `ansible_connection: community.docker.docker` and `ansible_host: lb1`. No port, no key, no IP.
 - `id -un` answers `ansible` on both.
 
 **Why**
 
-- An **inventory plugin** builds the inventory by calling an API (here
-  Docker's, in the cloud AWS's or Azure's) every time Ansible starts. The
-  plugin config is a YAML file whose name the plugin recognises (`*docker.yml`).
-- `connection_type: docker-cli` connects with `docker exec` instead of SSH.
-  Handy for containers without an SSH server, but it only works where your
-  Docker CLI works. The rest of this lab uses SSH, like real servers.
-- Two problems are visible already: hosts that are **not yours**, and **no
-  groups**. Steps 2 and 3 fix them.
+- An **inventory plugin** builds the inventory by calling an API (here Docker's, in the cloud AWS's or Azure's) every time Ansible starts. The plugin config is a YAML file whose name the plugin recognises (`*docker.yml`).
+- `connection_type: docker-cli` connects with `docker exec` instead of SSH. Handy for containers without an SSH server, but it only works where your Docker CLI works. The rest of this lab uses SSH, like real servers.
+- Two problems are visible already: hosts that are **not yours**, and **no groups**. Steps 2 and 3 fix them.
 
 ---
 
@@ -82,10 +70,8 @@ nothing, your servers are older than this session: run the bootstrap.
 
 **Expect**
 
-- Only the four lab servers, grouped `lb`, `app`, `db`, and `backend` above
-  `app` and `db`.
-- `app1` has `ansible_ssh_host: 127.0.0.1`, `ansible_ssh_port: "2202"`,
-  `lab_image: ansible-lab-node:24.04` and a `lab_ip` like `172.19.0.4`.
+- Only the four lab servers, grouped `lb`, `app`, `db`, and `backend` above `app` and `db`.
+- `app1` has `ansible_ssh_host: 127.0.0.1`, `ansible_ssh_port: "2202"`, `lab_image: ansible-lab-node:24.04` and a `lab_ip` like `172.19.0.4`.
 - More than 20 `docker_*` variables (the full `docker inspect` data).
 - Four `SUCCESS`.
 
@@ -93,23 +79,15 @@ nothing, your servers are older than this session: run the bootstrap.
 
 Read `inventory/docker.yml` from top to bottom:
 
-- `connection_type: ssh` with `default_ip` and `private_ssh_port` makes the
-  plugin look up **which host port Docker mapped to port 22**, so nothing in
-  the inventory is hard-coded.
-- `verbose_output: true` keeps the full `docker inspect` data as `docker_*`
-  host vars, which the next three sections can use.
-- `filters` keeps only containers with a `lab.role` label. The first matching
-  rule wins, and the last rule (`exclude: true`) drops the rest.
-- `keyed_groups` makes one group **per value** of an expression (label `app` →
-  group `app`). `groups` makes a group from a **condition** (`web`: `lb` or `app`).
-  `compose` creates new host vars from expressions.
+- `connection_type: ssh` with `default_ip` and `private_ssh_port` makes the plugin look up **which host port Docker mapped to port 22**, so nothing in the inventory is hard-coded.
+- `verbose_output: true` keeps the full `docker inspect` data as `docker_*` host vars, which the next three sections can use.
+- `filters` keeps only containers with a `lab.role` label. The first matching rule wins, and the last rule (`exclude: true`) drops the rest.
+- `keyed_groups` makes one group **per value** of an expression (label `app` → group `app`). `groups` makes a group from a **condition** (`web`: `lb` or `app`). `compose` creates new host vars from expressions.
 
-These four options (`filters`, `keyed_groups`, `groups`, `compose`) are
-shared by almost every inventory plugin. In AWS it would be
-`key: tags.Role` instead of a Docker label; the rest is the same.
+These four options (`filters`, `keyed_groups`, `groups`, `compose`) are shared by almost every inventory plugin.  
+In AWS it would be `key: tags.Role` instead of a Docker label; the rest is the same.
 
-`ansible.cfg` points `inventory` at the **folder**: `docker.yml` (dynamic) and
-`groups.ini` (static parent groups) are merged into one inventory.
+`ansible.cfg` points `inventory` at the **folder**: `docker.yml` (dynamic) and `groups.ini` (static parent groups) are merged into one inventory.
 
 ---
 
@@ -131,10 +109,10 @@ shared by almost every inventory plugin. In AWS it would be
 
 **Why**
 
-`site.yml` does not know where the servers came from. It uses `hosts: app` and
-`groups['app']` like every other session. The template loops over the
-group, so **the upstream list is as current as the inventory**. And `lab_ip`,
-a variable created by `compose`, is used like any other host var.
+`site.yml` does not know where the servers came from.  
+It uses `hosts: app` and `groups['app']` like every other session.  
+The template loops over the group, so **the upstream list is as current as the inventory**.  
+And `lab_ip`, a variable created by `compose`, is used like any other host var.
 
 ---
 
@@ -156,16 +134,12 @@ Start a fifth server with the same image and the `app` label:
 **Expect**
 
 - `@app` now lists `app1`, `app2`, `app3`. Nobody edited an inventory file.
-- The play installs nginx on `app3` only (`changed` there, `ok` on the others),
-  and the diff on `lb1` adds `+        server app3:80;`.
+- The play installs nginx on `app3` only (`changed` there, `ok` on the others), and the diff on `lb1` adds `+        server app3:80;`.
 - `app3 (172.19.0.z)` appears among the answers.
 
 **Why**
 
-This is the whole point of dynamic inventory: the system that **creates**
-servers (Docker here, an autoscaling group in the cloud) is the source of
-truth, and one run of the same playbook brings the newcomer in line **and**
-tells the load balancer about it.
+This is the whole point of dynamic inventory: the system that **creates** servers (Docker here, an autoscaling group in the cloud) is the source of truth, and one run of the same playbook brings the newcomer in line **and** tells the load balancer about it.
 
 ---
 
@@ -186,11 +160,10 @@ tells the load balancer about it.
 
 **Why**
 
-With a static inventory, a deleted server stays listed until someone removes
-it, and every run reports it `unreachable`. Here the inventory shrinks by
-itself. The flip side: a server that is **stopped by mistake** also
-vanishes, silently. If that matters, check the group size in a play
-(`assert: that: groups['app'] | length >= 2`).
+With a static inventory, a deleted server stays listed until someone removes it, and every run reports it `unreachable`.  
+Here the inventory shrinks by itself.  
+The flip side: a server that is **stopped by mistake** also vanishes, silently.  
+If that matters, check the group size in a play (`assert: that: groups['app'] | length >= 2`).
 
 ---
 
@@ -226,9 +199,6 @@ Session 10 starts from fresh servers.
 
 ## Stretch ideas
 
-- Turn on the inventory cache (`cache: true`, `cache_plugin: ansible.builtin.jsonfile`,
-  `cache_connection: .inventory-cache`) and see what goes stale when `app3` starts.
-- Write the same inventory for AWS on paper: `plugin: amazon.aws.aws_ec2`,
-  `filters: tag:Project: lab`, `keyed_groups: key: tags.Role`, `hostnames: [private-ip-address]`.
-- Add a `lab.env` label (`dev`/`prod`) and a second `keyed_groups` entry with
-  `prefix: env`, then run the playbook with `--limit env_dev`.
+- Turn on the inventory cache (`cache: true`, `cache_plugin: ansible.builtin.jsonfile`, `cache_connection: .inventory-cache`) and see what goes stale when `app3` starts.
+- Write the same inventory for AWS on paper: `plugin: amazon.aws.aws_ec2`, `filters: tag:Project: lab`, `keyed_groups: key: tags.Role`, `hostnames: [private-ip-address]`.
+- Add a `lab.env` label (`dev`/`prod`) and a second `keyed_groups` entry with `prefix: env`, then run the playbook with `--limit env_dev`.

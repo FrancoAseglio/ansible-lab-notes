@@ -1,11 +1,11 @@
 # 🛠️ Ansible Lab Notes
 
-Hands-on Ansible labs that run **entirely on your laptop**:     
-no cloud account, no virtual machines.     
-Four Ubuntu servers run as Docker containers with systemd and SSH, so Ansible manages them exactly like real ones:     
-over SSH, with `sudo`, `apt` and `systemctl`. 
+Hands-on Ansible labs that run **entirely on your laptop**:  
+no cloud account, no virtual machines.  
+Four Ubuntu servers run as Docker containers with systemd and SSH, so Ansible manages them exactly like real ones:  
+over SSH, with `sudo`, `apt` and `systemctl`.
 
-Along the way you deploy the same Node.js + MongoDB app used in my Docker and Terraform lab notes, this time the "classic" way:     
+Along the way you deploy the same Node.js + MongoDB app used in my Docker and Terraform lab notes, this time the "classic" way:  
 packages, config files, service accounts and systemd units.
 
 Notes from my own learning path. Not perfect, but hopefully useful. Issues and PRs welcome!
@@ -27,11 +27,10 @@ Notes from my own learning path. Not perfect, but hopefully useful. Issues and P
 | 11 | [`11-security-hardening`](11-security-hardening/) | Users and exclusive keys, sudoers and sshd with `validate`, drift audits, avoiding a lockout |
 | 12 | [`12-terraform-and-ansible`](12-terraform-and-ansible/) | Terraform creates, Ansible configures: inventory hand-off, scaling, replacing, the cloud version |
 
-Suggested order: follow the numbers.     
+Suggested order: follow the numbers.  
 Every lab describes its starting state and most start from fresh servers (`./lab-env/reset.sh`), so you can also jump to a single topic.
 
-Test yourself afterwards with the [interactive quiz](quiz/): open
-`quiz/index.html` in a browser.
+Test yourself afterwards with the [interactive quiz](quiz/): open `quiz/index.html` in a browser.
 
 ## The lab servers
 
@@ -59,15 +58,12 @@ Remove them when you are done:
 
     docker compose -f lab-env/compose.yaml down --volumes
 
-The containers run **privileged** (systemd needs it) and accept the lab key only.     
+The containers run **privileged** (systemd needs it) and accept the lab key only.  
 They are for learning on your own machine: never expose them.
 
 ## Prerequisites
 
-- [Ansible](https://docs.ansible.com/ansible/latest/installation_guide/) with
-  ansible-core 2.18 or later. The full `ansible` package includes the collections
-  the labs use (`community.general`, `community.docker`, `ansible.posix`,
-  `community.crypto`, `amazon.aws`)
+- [Ansible](https://docs.ansible.com/ansible/latest/installation_guide/) with ansible-core 2.18 or later. The full `ansible` package includes the collections the labs use (`community.general`, `community.docker`, `ansible.posix`, `community.crypto`, `amazon.aws`)
 - [Docker](https://docs.docker.com/get-docker/) (running)
 - [`ansible-lint`](https://ansible.readthedocs.io/projects/lint/), lab 10 only: `pipx install ansible-lint`
 - [Terraform](https://developer.hashicorp.com/terraform/install) 1.11 or later, lab 12 only
@@ -89,16 +85,11 @@ The servers download packages from the Ubuntu mirrors (and, in lab 7, from Mongo
 
 ## Before you start
 
-- **Run each lab from its own directory.** Each has its own `ansible.cfg` and
-  inventory. Ansible reads `ansible.cfg` from the current folder.
-- **Read the recap.** `ok`, `changed`, `failed`, `skipped`: the labs teach you to
-  predict it before every run, and to expect `changed=0` on the second one.
-- **Never commit secrets.** The repo's [`.gitignore`](.gitignore) excludes the lab
-  SSH key, vault password files and generated keys.
-- **`host_key_checking = False` is for the lab only.** The servers are recreated
-  all the time, so their host keys change. On real servers, keep it on.
-- If a cryptography warning about DSA appears on every command, it is harmless:
-  `export PYTHONWARNINGS=ignore` hides it.
+- **Run each lab from its own directory.** Each has its own `ansible.cfg` and inventory. Ansible reads `ansible.cfg` from the current folder.
+- **Read the recap.** `ok`, `changed`, `failed`, `skipped`: the labs teach you to predict it before every run, and to expect `changed=0` on the second one.
+- **Never commit secrets.** The repo's [`.gitignore`](.gitignore) excludes the lab SSH key, vault password files and generated keys.
+- **`host_key_checking = False` is for the lab only.** The servers are recreated all the time, so their host keys change. On real servers, keep it on.
+- If a cryptography warning about DSA appears on every command, it is harmless: `export PYTHONWARNINGS=ignore` hides it.
 
 ## Repository structure
 
@@ -129,8 +120,8 @@ The app in `app/` is a copy of the one in the Docker lab notes, so this reposito
 
 ## Remove everything
 
-`lab-env/reset.sh` gives you fresh servers, and keeps their image so it is fast.     
-When you finish the series, or need the disk space back, this removes everything the labs created.     
+`lab-env/reset.sh` gives you fresh servers, and keeps their image so it is fast.  
+When you finish the series, or need the disk space back, this removes everything the labs created.  
 `lab-env/setup.sh` builds it all again.
 
 ```bash
@@ -145,21 +136,18 @@ docker image rm ubuntu:24.04
 docker builder prune -af
 ```
 
-For a fresh start, also delete the files the labs create on your Mac (all gitignored):     
-the lab SSH key `lab-env/ssh/`, vault password files `.vault-pass*`, `08-vault-secrets/group_vars/all/vault.yml`,
-`08-vault-secrets/host_vars/`, `11-security-hardening/.keys/`, and Lab 12's `terraform.tfstate*` and `.terraform/`. `git status --ignored` lists them.
+For a fresh start, also delete the files the labs create on your Mac (all gitignored):  
+the lab SSH key `lab-env/ssh/`, vault password files `.vault-pass*`, `08-vault-secrets/group_vars/all/vault.yml`, `08-vault-secrets/host_vars/`, `11-security-hardening/.keys/`, and Lab 12's `terraform.tfstate*` and `.terraform/`.  
+`git status --ignored` lists them.
 
 Notes:
 
-- An error such as `No such image` or `not found` only means that thing
-  is already gone.
-- `docker builder prune` clears the build cache of the whole machine, not
-  only these labs'.
-- [Observability Lab Notes](../observability-lab-notes/) Lab 12 uses these
-  servers: remove them after you finish it.
+- An error such as `No such image` or `not found` only means that thing is already gone.
+- `docker builder prune` clears the build cache of the whole machine, not only these labs'.
+- [Observability Lab Notes](../observability-lab-notes/) Lab 12 uses these servers: remove them after you finish it.
 
-Check:     
-`docker ps -a --filter label=lab.role` and `docker image ls ansible-lab-node` show nothing,     
+Check:  
+`docker ps -a --filter label=lab.role` and `docker image ls ansible-lab-node` show nothing,  
 and `docker network ls` has no `ansible-lab` or `tf-ansible`.
 
 ## License

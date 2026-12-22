@@ -2,23 +2,19 @@
 
 **Work from this directory:** `cd 08-vault-secrets`
 
-**Goal:** keep passwords and tokens in git **encrypted**, use them in plays
-without typing them, and stop them from leaking into the output. Then
-handle two passwords (dev and prod) side by side, and rotate one.
+**Goal:** keep passwords and tokens in git **encrypted**, use them in plays without typing them, and stop them from leaking into the output.  
+Then handle two passwords (dev and prod) side by side, and rotate one.
 
-**Starting state:** fresh lab servers.
-**Ending state:** `lb1` protects `/admin/` with a password from the vault;
-`app1` and `app2` each have a root-only token file, `app2` with its own
-"prod" token.
+**Starting state:** fresh lab servers.  
+**Ending state:** `lb1` protects `/admin/` with a password from the vault; `app1` and `app2` each have a root-only token file, `app2` with its own "prod" token.
 
-Read `group_vars/all/vars.yml` first, then `site.yml`. `vault.example.yml`
-holds the example secrets you will encrypt in Step 2.
+Read `group_vars/all/vars.yml` first, then `site.yml`.  
+`vault.example.yml` holds the example secrets you will encrypt in Step 2.
 
 ## Golden rule
 
-**A secret in git is always encrypted, and a secret in the output is a leak.**
-Encrypting the file is half the job. The other half is `no_log` and
-`diff: false` on every task that handles one.
+**A secret in git is always encrypted, and a secret in the output is a leak.** Encrypting the file is half the job.  
+The other half is `no_log` and `diff: false` on every task that handles one.
 
 ## Prerequisites
 
@@ -48,21 +44,17 @@ Encrypting the file is half the job. The other half is `no_log` and
 
 **Expect**
 
-- The play fails on `Password file for the admin area` with only
-  `"censored": "the output has been hidden due to the fact that 'no_log: true' was specified ..."`.
+- The play fails on `Password file for the admin area` with only `"censored": "the output has been hidden due to the fact that 'no_log: true' was specified ..."`.
 - The `debug` call explains it: `'vault_admin_password' is undefined`.
 
 **Why**
 
-`vars.yml` says `admin_password: "{{ vault_admin_password }}"`, and nothing
-defines `vault_admin_password` yet. That is the **vault indirection**
-pattern: the plain file names every secret and points to a `vault_` variable,
-and only the encrypted file holds the values. You can `grep` for a variable and
-see where it is used, without decrypting anything.
+`vars.yml` says `admin_password: "{{ vault_admin_password }}"`, and nothing defines `vault_admin_password` yet.  
+That is the **vault indirection** pattern: the plain file names every secret and points to a `vault_` variable, and only the encrypted file holds the values.  
+You can `grep` for a variable and see where it is used, without decrypting anything.
 
-Note the side effect of `no_log`: it hides the error **message** too. When
-a `no_log` task fails, ask for the variable with `debug` (Ansible masks it,
-see Step 4) to see what is wrong.
+Note the side effect of `no_log`: it hides the error **message** too.  
+When a `no_log` task fails, ask for the variable with `debug` (Ansible masks it, see Step 4) to see what is wrong.
 
 ---
 
@@ -82,18 +74,13 @@ see Step 4) to see what is wrong.
 
 - The file now starts with `$ANSIBLE_VAULT;1.1;AES256` followed by hex lines.
 - `view` shows the plain YAML again (after asking for the password).
-- The play passes. `curl` without a password gets `401`; with
-  `ops:change-me-1` it gets `admin area on lb1`.
+- The play passes. `curl` without a password gets `401`; with `ops:change-me-1` it gets `admin area on lb1`.
 
 **Why**
 
-- `group_vars/all/` is a **folder**: Ansible loads every file in it, so plain
-  and encrypted variables for the same group can sit side by side.
-- Ansible decrypts in memory, on **your** machine. The servers only ever see
-  the values the tasks send them (here: an htpasswd hash and a token file).
-- The other `ansible-vault` subcommands: `create` (new encrypted file),
-  `edit` (decrypt into `$EDITOR`, re-encrypt on save), `decrypt` (back to
-  plain text, rarely what you want).
+- `group_vars/all/` is a **folder**: Ansible loads every file in it, so plain and encrypted variables for the same group can sit side by side.
+- Ansible decrypts in memory, on **your** machine. The servers only ever see the values the tasks send them (here: an htpasswd hash and a token file).
+- The other `ansible-vault` subcommands: `create` (new encrypted file), `edit` (decrypt into `$EDITOR`, re-encrypt on save), `decrypt` (back to plain text, rarely what you want).
 
 ---
 
@@ -112,20 +99,14 @@ Uncomment `vault_password_file = .vault-pass` in `ansible.cfg`, then:
 
 **Expect**
 
-- The first command fails with `Attempting to decrypt but no vault secrets found`,
-  even though it is not a playbook and does not use any secret.
-- With the password file, everything runs with no prompt. The `cat` shows
-  `ITEMS_API_TOKEN=$REDACTED$` (more on that in Step 4).
+- The first command fails with `Attempting to decrypt but no vault secrets found`, even though it is not a playbook and does not use any secret.
+- With the password file, everything runs with no prompt. The `cat` shows `ITEMS_API_TOKEN=$REDACTED$` (more on that in Step 4).
 - `site.yml`: `changed=0`.
 
 **Why**
 
-- Ansible loads **all** `group_vars` that apply to a host, including the
-  encrypted ones, for any command. So even an ad-hoc `cat` needs the password.
-- The password file is outside git (`.gitignore` lists `.vault-pass*`). In a team,
-  `vault_password_file` usually points to an **executable** script instead: Ansible
-  runs it and reads the password from its output, so the script can
-  fetch it from a password manager (`pass`, `op`, `bw`) or a CI secret.
+- Ansible loads **all** `group_vars` that apply to a host, including the encrypted ones, for any command. So even an ad-hoc `cat` needs the password.
+- The password file is outside git (`.gitignore` lists `.vault-pass*`). In a team, `vault_password_file` usually points to an **executable** script instead: Ansible runs it and reads the password from its output, so the script can fetch it from a password manager (`pass`, `op`, `bw`) or a CI secret.
 
 ---
 
@@ -137,8 +118,7 @@ Uncomment `vault_password_file = .vault-pass` in `ansible.cfg`, then:
     ansible app1 -m debug -a 'msg={{ items_api_token | b64encode }}'
     ansible-playbook site.yml --limit app1 --diff -e items_api_token=tok-2222-bbbb
 
-Now remove the `diff: false` and `no_log: true` lines from the
-`Secrets file, readable by root only` task, and run:
+Now remove the `diff: false` and `no_log: true` lines from the `Secrets file, readable by root only` task, and run:
 
     ansible-playbook site.yml --limit app1 --diff -e items_api_token=tok-3333-cccc
 
@@ -152,24 +132,19 @@ Put both lines back, then restore the real token:
 - `var=items_api_token` prints `$REDACTED$`.
 - The `b64encode` version prints `dG9rLTExMTEtYWFhYQ==`: the token, trivially decoded.
 - With `diff: false` and `no_log`: only `changed: [app1]`.
-- Without them: a diff with `-ITEMS_API_TOKEN=tok-2222-bbbb` and `+ITEMS_API_TOKEN=tok-3333-cccc`
-  in plain text.
+- Without them: a diff with `-ITEMS_API_TOKEN=tok-2222-bbbb` and `+ITEMS_API_TOKEN=tok-3333-cccc` in plain text.
 
 **Why**
 
-Recent ansible-core versions (2.19+) remember every value they decrypt from a
-vault and replace it with `$REDACTED$` wherever it appears in the output.
+Recent ansible-core versions (2.19+) remember every value they decrypt from a vault and replace it with `$REDACTED$` wherever it appears in the output.  
 That is a safety net, not a guarantee:
 
-- it matches the **exact string** only. A transformed secret (`b64encode`,
-  `upper`, a substring, a password hash) is a different string;
-- a secret that did not come from the vault (`-e`, a lookup, a registered
-  result) is not known to it;
+- it matches the **exact string** only. A transformed secret (`b64encode`, `upper`, a substring, a password hash) is a different string;
+- a secret that did not come from the vault (`-e`, a lookup, a registered result) is not known to it;
 - older Ansible versions, and other tools that read the logs, do not mask at all.
 
-So keep `no_log: true` on tasks that handle secrets, and `diff: false` on
-templates that contain them. `--diff` is the classic leak: it prints the
-**old** value too.
+So keep `no_log: true` on tasks that handle secrets, and `diff: false` on templates that contain them.  
+`--diff` is the classic leak: it prints the **old** value too.
 
 ---
 
@@ -191,24 +166,15 @@ Give `app2` its own token, encrypted with a **different** password, labelled `pr
 
 **Expect**
 
-- `host_vars/app2.yml` is plain YAML with one encrypted **value**:
-  `items_api_token: !vault |` then `$ANSIBLE_VAULT;1.2;AES256;prod`.
-- Without the prod password, `app2` fails (censored again), and `debug` says
-  `Attempt to use undecryptable variable`. `app1` is fine.
-- With `--vault-id prod@...`: `app2 changed=1`. The token file shows
-  `$REDACTED$` on both, but `docker exec app2 cat /etc/items/secrets.env` shows
-  `tok-9999-prod`.
+- `host_vars/app2.yml` is plain YAML with one encrypted **value**: `items_api_token: !vault |` then `$ANSIBLE_VAULT;1.2;AES256;prod`.
+- Without the prod password, `app2` fails (censored again), and `debug` says `Attempt to use undecryptable variable`. `app1` is fine.
+- With `--vault-id prod@...`: `app2 changed=1`. The token file shows `$REDACTED$` on both, but `docker exec app2 cat /etc/items/secrets.env` shows `tok-9999-prod`.
 
 **Why**
 
-- `encrypt_string` encrypts one value, not a whole file. The rest of the file
-  stays readable and diffable. The cost: you cannot `view` it as easily.
-- A **vault ID** (`prod@source`) is a label plus where to get the password
-  (`@prompt`, a file, or a script). The label is written in the header (`;prod`)
-  so Ansible tries the matching password first. Separate passwords mean
-  people with the dev password cannot read production secrets.
-- `--encrypt-vault-id` is needed because two passwords are now available
-  (the default from `ansible.cfg`, and `prod`), and Ansible will not guess.
+- `encrypt_string` encrypts one value, not a whole file. The rest of the file stays readable and diffable. The cost: you cannot `view` it as easily.
+- A **vault ID** (`prod@source`) is a label plus where to get the password (`@prompt`, a file, or a script). The label is written in the header (`;prod`) so Ansible tries the matching password first. Separate passwords mean people with the dev password cannot read production secrets.
+- `--encrypt-vault-id` is needed because two passwords are now available (the default from `ansible.cfg`, and `prod`), and Ansible will not guess.
 
 ---
 
@@ -223,8 +189,7 @@ Change the vault password (re-encrypts the file):
     echo 'lab-vault-pass-2' > .vault-pass
     ansible-vault view group_vars/all/vault.yml
 
-Change the admin password itself: run `ansible-vault edit group_vars/all/vault.yml`,
-set `vault_admin_password: change-me-2`, save, then:
+Change the admin password itself: run `ansible-vault edit group_vars/all/vault.yml`, set `vault_admin_password: change-me-2`, save, then:
 
     ansible-playbook site.yml --vault-id prod@.vault-pass-prod
     curl -s -o /dev/null -w '%{http_code} ' -u ops:change-me-1 localhost:8080/admin/
@@ -232,8 +197,7 @@ set `vault_admin_password: change-me-2`, save, then:
 
 **Expect**
 
-- After `rekey`, the old password file fails with
-  `Decryption failed (no vault secrets were found that could decrypt)`; the new one works.
+- After `rekey`, the old password file fails with `Decryption failed (no vault secrets were found that could decrypt)`; the new one works.
 - The play changes `lb1` only (the htpasswd entry, then the reload).
 - `401 200`: the old password is refused, the new one accepted.
 
@@ -241,14 +205,11 @@ set `vault_admin_password: change-me-2`, save, then:
 
 Two different rotations:
 
-- `rekey` changes the password that **protects the file** (someone left the
-  team). The secrets inside stay the same.
-- `edit` + a run changes **the secret itself** (it leaked, or it expired). The
-  servers get the new value only when the play runs.
+- `rekey` changes the password that **protects the file** (someone left the team). The secrets inside stay the same.
+- `edit` + a run changes **the secret itself** (it leaked, or it expired). The servers get the new value only when the play runs.
 
-Every edit or rekey rewrites the whole encrypted file, so `git diff` shows
-the whole file as changed and cannot tell you *which* secret changed. Commit
-messages matter more for vault files.
+Every edit or rekey rewrites the whole encrypted file, so `git diff` shows the whole file as changed and cannot tell you *which* secret changed.  
+Commit messages matter more for vault files.
 
 ---
 
@@ -284,10 +245,6 @@ Session 9 starts from fresh servers.
 
 ## Stretch ideas
 
-- Replace `.vault-pass` with an executable `vault-pass.sh` that reads the
-  password from your OS keychain (`security find-generic-password -w ...` on macOS).
-- Add a git pre-commit hook that refuses any `vault.yml` not starting with
-  `$ANSIBLE_VAULT`.
-- Read the token from an environment variable with
-  `lookup('ansible.builtin.env', 'ITEMS_API_TOKEN')` instead, and compare: where
-  does the secret live now, and who can see it?
+- Replace `.vault-pass` with an executable `vault-pass.sh` that reads the password from your OS keychain (`security find-generic-password -w ...` on macOS).
+- Add a git pre-commit hook that refuses any `vault.yml` not starting with `$ANSIBLE_VAULT`.
+- Read the token from an environment variable with `lookup('ansible.builtin.env', 'ITEMS_API_TOKEN')` instead, and compare: where does the secret live now, and who can see it?

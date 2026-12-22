@@ -2,22 +2,16 @@
 
 **Work from this directory:** `cd 05-conditionals-loops`
 
-**Goal:** drive tasks from **data** instead of copying them: loop over lists,
-run tasks only where they apply, wait for something to become ready, decide
-what counts as a failure, and recover from failures with
-`block` / `rescue` / `always`.
+**Goal:** drive tasks from **data** instead of copying them: loop over lists, run tasks only where they apply, wait for something to become ready, decide what counts as a failure, and recover from failures with `block` / `rescue` / `always`.
 
-**Starting state:** fresh lab servers.
-**Ending state:** team accounts on every server, packages per group,
-`slow-api` running on `app1`.
+**Starting state:** fresh lab servers.  
+**Ending state:** team accounts on every server, packages per group, `slow-api` running on `app1`.
 
-Read `group_vars/all.yml` (the data), then `users.yml`, `health.yml` and
-`errors.yml`.
+Read `group_vars/all.yml` (the data), then `users.yml`, `health.yml` and `errors.yml`.
 
 ## Golden rule
 
-**Change the data, not the tasks.** Adding a person should mean one more
-entry in `team`, not one more task.
+**Change the data, not the tasks.** Adding a person should mean one more entry in `team`, not one more task.
 
 ## Prerequisites
 
@@ -48,31 +42,26 @@ entry in `team`, not one more task.
 
 **Expect**
 
-- `Manage team accounts` prints one line per host **and** item:
-  `changed: [app1] => (item=ana (present))`, ..., `ok: [app1] => (item=carla (absent))`.
-- `ana` is in group `sudo`, `bruno` is not, and `carla` does not exist
-  (`no such user`).
+- `Manage team accounts` prints one line per host **and** item: `changed: [app1] => (item=ana (present))`, ..., `ok: [app1] => (item=carla (absent))`.
+- `ana` is in group `sudo`, `bruno` is not, and `carla` does not exist (`no such user`).
 - The second run: `changed=0` everywhere.
 
 **Why**
 
-`loop:` repeats a task once per element. Inside it, `item` is the current
-element, here a dictionary, so `item.name`, `item.shell`, `item.role`.
+`loop:` repeats a task once per element.  
+Inside it, `item` is the current element, here a dictionary, so `item.name`, `item.shell`, `item.role`.
 
 - `item.state | default('present')`: only `carla` has a `state`, everyone else gets the default.
 - `"{{ ['sudo'] if item.role == 'admin' else [] }}"`: an inline condition (Jinja2).
-- `loop_control: label:` replaces the whole dictionary in the output with
-  something readable.
-- `Install base packages` has **no** loop: `apt` accepts a list and installs it
-  in one transaction. When a module takes a list, give it the list. It is
-  faster than looping.
+- `loop_control: label:` replaces the whole dictionary in the output with something readable.
+- `Install base packages` has **no** loop: `apt` accepts a list and installs it in one transaction. When a module takes a list, give it the list. It is faster than looping.
 
 **Try**
 
     ansible app1 -b -m user -a 'name=carla'
     ansible-playbook users.yml --limit app1
 
-`changed: [app1] => (item=carla (absent))`: the account is removed again.
+`changed: [app1] => (item=carla (absent))`: the account is removed again.  
 The data says she left.
 
 ---
@@ -90,14 +79,12 @@ Look again at the output of the last run of `users.yml`, at these three tasks.
   - `lb1` → `(item=lb)`.
   - `db1` → `skipping` for both items (`db` has an empty list).
 - `Only on Debian-family systems` → `ok` on all four, with a message.
-- `Only on the database server` → `skipping` on three hosts, and `changed` (first
-  run) or `ok` on `db1`.
+- `Only on the database server` → `skipping` on three hosts, and `changed` (first run) or `ok` on `db1`.
 
 **Why**
 
-`when:` decides whether a task runs on a host. **With a loop, it is evaluated
-for each item.** That is how `backend` (a group with no package list) is
-skipped while `app` on the same host is installed.
+`when:` decides whether a task runs on a host.  
+**With a loop, it is evaluated for each item.** That is how `backend` (a group with no package list) is skipped while `app` on the same host is installed.
 
 Conditions are plain Jinja2 expressions, **without** `{{ }}`:
 
@@ -119,20 +106,19 @@ A list under `when:` means **all** must be true.
 **Expect**
 
 - `Restart it` returns at once.
-- `Wait for HTTP 200` prints `FAILED - RETRYING: [app1]: Wait for HTTP 200 (9 retries left).`
-  a few times, then succeeds.
+- `Wait for HTTP 200` prints `FAILED - RETRYING: [app1]: Wait for HTTP 200 (9 retries left).` a few times, then succeeds.
 - `"msg": "Answered after N attempt(s)"`, with N around 4–6.
 
 **Why**
 
-Services take time to start, and the next task must not run before they
-answer. `until` / `retries` / `delay` repeats a task until the condition holds,
-or fails after the last retry. Here, at most 10 tries, 2 seconds apart.
+Services take time to start, and the next task must not run before they answer.  
+`until` / `retries` / `delay` repeats a task until the condition holds, or fails after the last retry.  
+Here, at most 10 tries, 2 seconds apart.
 
-`no_block: true` makes systemd return immediately, as many real apps do while
-they warm up. That is what makes the wait necessary. For a plain open port,
-`ansible.builtin.wait_for: port=9000` is simpler. Use `until` when "ready"
-means more than "port open".
+`no_block: true` makes systemd return immediately, as many real apps do while they warm up.  
+That is what makes the wait necessary.  
+For a plain open port, `ansible.builtin.wait_for: port=9000` is simpler.  
+Use `until` when "ready" means more than "port open".
 
 ---
 
@@ -146,25 +132,19 @@ means more than "port open".
 
 - `Is the user ana in the sudo group?` → `ok`, followed by `ana is a sudoer on app1`.
 - `Try an exact version that does not exist` → `fatal: ... no available installation candidate`.
-- But the play goes on: `Fall back to the distribution version` → `ok`,
-  `Pinned install failed (Try an exact version that does not exist), used the default jq instead`.
+- But the play goes on: `Fall back to the distribution version` → `ok`, `Pinned install failed (Try an exact version that does not exist), used the default jq instead`.
 - `Runs in every case` and `Final state` → `jq is installed: jq-1.7`.
 - Recap: `failed=0`, **`rescued=1`**.
 
 **Why**
 
-- **`failed_when`** redefines failure. `grep` exits `1` when it finds nothing.
-  That is an answer, not an error, so only other exit codes count as failure.
-  **`changed_when`** does the same for "changed".
-- **`block` / `rescue` / `always`** is Ansible's try / catch / finally. A failure
-  inside `block` jumps to `rescue`, and if `rescue` succeeds the host is
-  **not** counted as failed. `always` runs either way: cleanup, notifications, final checks.
-  `ansible_failed_task` and `ansible_failed_result` tell `rescue` what went wrong.
-- **`assert`** stops the play with a clear message if a condition is false. It
-  makes a good last task: "this is the state I promise".
+- **`failed_when`** redefines failure. `grep` exits `1` when it finds nothing. That is an answer, not an error, so only other exit codes count as failure. **`changed_when`** does the same for "changed".
+- **`block` / `rescue` / `always`** is Ansible's try / catch / finally. A failure inside `block` jumps to `rescue`, and if `rescue` succeeds the host is **not** counted as failed. `always` runs either way: cleanup, notifications, final checks. `ansible_failed_task` and `ansible_failed_result` tell `rescue` what went wrong.
+- **`assert`** stops the play with a clear message if a condition is false. It makes a good last task: "this is the state I promise".
 
-Avoid `ignore_errors: true`. It hides the failure but keeps going as if nothing
-happened. `rescue` says what to do **instead**.
+Avoid `ignore_errors: true`.  
+It hides the failure but keeps going as if nothing happened.  
+`rescue` says what to do **instead**.
 
 ---
 
@@ -199,8 +179,6 @@ Session 6 (`../06-roles-collections/`) organises all this into roles.
 
 ## Stretch ideas
 
-- Give each person in `team` a list of SSH public keys and install them with
-  `ansible.posix.authorized_key` and `subelements`.
-- Loop over a dictionary with `loop: "{{ group_packages | dict2items }}"` and print
-  `item.key` and `item.value`.
+- Give each person in `team` a list of SSH public keys and install them with `ansible.posix.authorized_key` and `subelements`.
+- Loop over a dictionary with `loop: "{{ group_packages | dict2items }}"` and print `item.key` and `item.value`.
 - Make `errors.yml` fail on purpose **inside** `rescue` and read the recap.

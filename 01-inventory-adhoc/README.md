@@ -2,26 +2,21 @@
 
 **Work from this directory:** `cd 01-inventory-adhoc`
 
-**Goal:** start the lab servers, describe them in an **inventory**, choose
-hosts with **patterns**, and run single **modules** against them from the
-command line. On the way: `command` vs `shell`, `become`, and the idea
-everything else builds on: **idempotence**.
+**Goal:** start the lab servers, describe them in an **inventory**, choose hosts with **patterns**, and run single **modules** against them from the command line.  
+On the way: `command` vs `shell`, `become`, and the idea everything else builds on: **idempotence**.
 
-**Starting state:** the four lab servers are not running, or are fresh.
+**Starting state:** the four lab servers are not running, or are fresh.  
 **Ending state:** the four servers running, back to a clean state.
 
-Read `ansible.cfg` and `inventory.ini` before starting, then the top of
-`../lab-env/compose.yaml` to see what the "servers" are.
+Read `ansible.cfg` and `inventory.ini` before starting, then the top of `../lab-env/compose.yaml` to see what the "servers" are.
 
 ## Golden rule
 
-Before any command that changes something, know **which hosts the pattern
-matches**:
+Before any command that changes something, know **which hosts the pattern matches**:
 
     ansible <pattern> --list-hosts
 
-A pattern that matches more hosts than you meant is the Ansible version of
-"applied to the wrong cluster".
+A pattern that matches more hosts than you meant is the Ansible version of "applied to the wrong cluster".
 
 ## Prerequisites
 
@@ -29,8 +24,8 @@ A pattern that matches more hosts than you meant is the Ansible version of
     docker version               # Docker must be running
     ssh -V
 
-Ports **2201–2204** and **8080** must be free. The first start builds the
-server image (a minute or two).
+Ports **2201–2204** and **8080** must be free.  
+The first start builds the server image (a minute or two).
 
 ---
 
@@ -61,26 +56,23 @@ Both end with `Waiting for SSH on all four servers 2201 2202 2203 2204 ready.`
 
 **Expect**
 
-- Four containers: `lb1` (2201, and 8080 → 80), `app1` (2202), `app2` (2203),
-  `db1` (2204).
-- The manual SSH prints `app1` and `running`: a real systemd system, reachable
-  with the lab key as user `ansible`.
+- Four containers: `lb1` (2201, and 8080 → 80), `app1` (2202), `app2` (2203), `db1` (2204).
+- The manual SSH prints `app1` and `running`: a real systemd system, reachable with the lab key as user `ansible`.
 - `ansible --version` shows `config file = .../01-inventory-adhoc/ansible.cfg`.
-- `dump --only-changed` lists what that file sets: the inventory, `remote_user`,
-  the private key, the Python interpreter, and `host_key_checking = False`.
+- `dump --only-changed` lists what that file sets: the inventory, `remote_user`, the private key, the Python interpreter, and `host_key_checking = False`.
 
 **Why**
 
-Ansible is **agentless**. The servers need only SSH and Python, and nothing
-runs on them between your commands. The machine you run Ansible from is the
-**control node** (your Mac). The servers are **managed nodes**.
+Ansible is **agentless**.  
+The servers need only SSH and Python, and nothing runs on them between your commands.  
+The machine you run Ansible from is the **control node** (your Mac).  
+The servers are **managed nodes**.
 
-Ansible uses the first `ansible.cfg` it finds: `$ANSIBLE_CONFIG`, then
-**`./ansible.cfg`**, then `~/.ansible.cfg`, then `/etc/ansible/ansible.cfg`.
+Ansible uses the first `ansible.cfg` it finds: `$ANSIBLE_CONFIG`, then **`./ansible.cfg`**, then `~/.ansible.cfg`, then `/etc/ansible/ansible.cfg`.  
 Each lab has its own, so **always run from the lab folder**.
 
-`host_key_checking = False` is a lab shortcut: the servers are recreated
-often and their SSH host keys change each time. On real servers, keep it on.
+`host_key_checking = False` is a lab shortcut: the servers are recreated often and their SSH host keys change each time.  
+On real servers, keep it on.
 
 ---
 
@@ -99,22 +91,19 @@ often and their SSH host keys change each time. On real servers, keep it on.
 
 **Expect**
 
-- `--graph` shows `@all` with `@ungrouped`, `@lb` (lb1), and `@backend`
-  containing `@app` (app1, app2) and `@db` (db1).
-- `--host app1` shows its variables: `"ansible_host": "127.0.0.1"`,
-  `"ansible_port": 2202`.
-- `app` → 2 hosts. `backend` → 3 (app1, app2, db1). `all:!db` → lb1, app1,
-  app2. `app:&backend` → app1, app2. `app1,db1` → those two. `*1` → lb1, app1, db1.
+- `--graph` shows `@all` with `@ungrouped`, `@lb` (lb1), and `@backend` containing `@app` (app1, app2) and `@db` (db1).
+- `--host app1` shows its variables: `"ansible_host": "127.0.0.1"`, `"ansible_port": 2202`.
+- `app` → 2 hosts. `backend` → 3 (app1, app2, db1). `all:!db` → lb1, app1, app2. `app:&backend` → app1, app2. `app1,db1` → those two. `*1` → lb1, app1, db1.
 
 **Why**
 
-The **inventory** lists hosts, puts them in **groups**, and sets **variables**
-for them. Two groups always exist: `all` and `ungrouped`. `[backend:children]`
-makes a group of groups.
+The **inventory** lists hosts, puts them in **groups**, and sets **variables** for them.  
+Two groups always exist: `all` and `ungrouped`.  
+`[backend:children]` makes a group of groups.
 
-`ansible_host` and `ansible_port` are **connection variables**. Here every
-server is `127.0.0.1` with its own port. In real life, each would be its own
-address on port 22.
+`ansible_host` and `ansible_port` are **connection variables**.  
+Here every server is `127.0.0.1` with its own port.  
+In real life, each would be its own address on port 22.
 
 | Pattern | Means |
 |---|---|
@@ -138,32 +127,23 @@ address on port 22.
 
 **Expect**
 
-- `ping` returns `"ping": "pong"` and `"changed": false` for all four hosts,
-  in **no fixed order**.
-- `setup` prints facts: `"ansible_distribution": "Ubuntu"`,
-  `"ansible_distribution_version": "24.04"`, `"ansible_distribution_release": "noble"`.
+- `ping` returns `"ping": "pong"` and `"changed": false` for all four hosts, in **no fixed order**.
+- `setup` prints facts: `"ansible_distribution": "Ubuntu"`, `"ansible_distribution_version": "24.04"`, `"ansible_distribution_release": "noble"`.
 - `uptime` runs on every host, each marked `CHANGED | rc=0`.
-- `ps aux | grep sshd` **fails** (`FAILED | rc=1`). With `-m shell` it works
-  and prints a number.
+- `ps aux | grep sshd` **fails** (`FAILED | rc=1`). With `-m shell` it works and prints a number.
 
 **Why**
 
-Every Ansible action is a **module**: a small program that Ansible copies to
-the host, runs with Python, and removes, collecting JSON back. `-m` picks the
-module and `-a` gives its arguments.
+Every Ansible action is a **module**: a small program that Ansible copies to the host, runs with Python, and removes, collecting JSON back.  
+`-m` picks the module and `-a` gives its arguments.
 
 - `ping` is not ICMP ping: it checks SSH login **and** a working Python.
-- `setup` gathers **facts**: OS, IPs, CPUs, memory... Playbooks do this
-  automatically (Session 3).
-- With no `-m`, the module is **`command`**: it runs a program directly, **without
-  a shell**, so pipes, `>`, `&&` and `$VAR` do not work. `shell` runs the line
-  through `/bin/sh`. Prefer `command` unless you need shell features. It is
-  more predictable and safer with variable input.
-- `command` and `shell` always report **CHANGED**. Ansible cannot know what
-  your command did.
+- `setup` gathers **facts**: OS, IPs, CPUs, memory... Playbooks do this automatically (Session 3).
+- With no `-m`, the module is **`command`**: it runs a program directly, **without a shell**, so pipes, `>`, `&&` and `$VAR` do not work. `shell` runs the line through `/bin/sh`. Prefer `command` unless you need shell features. It is more predictable and safer with variable input.
+- `command` and `shell` always report **CHANGED**. Ansible cannot know what your command did.
 
-Hosts run **in parallel** (5 at a time by default, `-f` changes it). That is
-why the order varies.
+Hosts run **in parallel** (5 at a time by default, `-f` changes it).  
+That is why the order varies.
 
 ---
 
@@ -186,15 +166,14 @@ why the order varies.
 
 **Why**
 
-`-b` (**become**) runs the module through `sudo`. The `ansible` user is allowed
-to, without a password, by `/etc/sudoers.d/ansible` on the servers.
+`-b` (**become**) runs the module through `sudo`.  
+The `ansible` user is allowed to, without a password, by `/etc/sudoers.d/ansible` on the servers.
 
-`apt` with `state=present` describes the **result** ("tree is installed"),
-not an action ("install tree"). If the result is already true, the module does
-nothing and reports `ok` / `changed: false`. That is **idempotence**: running it
-once or ten times leaves the same system, and the output tells you whether
-anything **actually** changed. Most of Ansible is designed around it. The
-`command` and `shell` modules are the big exception.
+`apt` with `state=present` describes the **result** ("tree is installed"), not an action ("install tree").  
+If the result is already true, the module does nothing and reports `ok` / `changed: false`.  
+That is **idempotence**: running it once or ten times leaves the same system, and the output tells you whether anything **actually** changed.  
+Most of Ansible is designed around it.  
+The `command` and `shell` modules are the big exception.
 
 ---
 
@@ -210,18 +189,17 @@ anything **actually** changed. Most of Ansible is designed around it. The
 
 **Expect**
 
-- `--check --diff` shows the change it **would** make (`--- before`,
-  `+++ after: /etc/motd`, `+Managed by Ansible`), reports `CHANGED`, but `cat`
-  shows the file is still empty or missing.
+- `--check --diff` shows the change it **would** make (`--- before`, `+++ after: /etc/motd`, `+Managed by Ansible`), reports `CHANGED`, but `cat` shows the file is still empty or missing.
 - The real run shows the same diff and `CHANGED`. The next run: `SUCCESS`, nothing to do.
 - `cat` now prints `Managed by Ansible`.
 
 **Why**
 
-`--check` asks every module "what would you do?" without doing it: Ansible's
-version of `terraform plan`. `--diff` shows file content changes. Use both
-before any change on servers you care about. Not every module supports check
-mode fully. `command` and `shell`, for instance, are skipped in check mode.
+`--check` asks every module "what would you do?" without doing it: Ansible's version of `terraform plan`.  
+`--diff` shows file content changes.  
+Use both before any change on servers you care about.  
+Not every module supports check mode fully.  
+`command` and `shell`, for instance, are skipped in check mode.
 
 ---
 
@@ -268,8 +246,6 @@ Session 2 (`../02-first-playbook/`) turns these commands into a file.
 
 ## Stretch ideas
 
-- Rewrite `inventory.ini` as YAML (`inventory.yml`) and confirm that
-  `ansible-inventory --graph` is identical.
+- Rewrite `inventory.ini` as YAML (`inventory.yml`) and confirm that `ansible-inventory --graph` is identical.
 - Run `ansible-doc apt` and find the argument that removes unused dependencies.
-- Use `-m user` to create a user `deploy` on the app servers, run it twice, then
-  remove it with `state=absent`.
+- Use `-m user` to create a user `deploy` on the app servers, run it twice, then remove it with `state=absent`.

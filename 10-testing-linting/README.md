@@ -2,22 +2,18 @@
 
 **Work from this directory:** `cd 10-testing-linting`
 
-**Goal:** catch mistakes before they reach a server, in increasing order of
-cost: syntax check, lint, a run on fresh servers, an idempotence run, and
-smoke tests on the result. Then put them in one script a CI pipeline can run.
+**Goal:** catch mistakes before they reach a server, in increasing order of cost: syntax check, lint, a run on fresh servers, an idempotence run, and smoke tests on the result.  
+Then put them in one script a CI pipeline can run.
 
-**Starting state:** fresh lab servers.
-**Ending state:** `app1` and `app2` serving a page from the `webserver`
-role, and `./ci.sh` passing.
+**Starting state:** fresh lab servers.  
+**Ending state:** `app1` and `app2` serving a page from the `webserver` role, and `./ci.sh` passing.
 
-Read `site.yml` and `roles/webserver/`, then `verify.yml` and `ci.sh`.
+Read `site.yml` and `roles/webserver/`, then `verify.yml` and `ci.sh`.  
 `broken/` holds two playbooks that are wrong on purpose.
 
 ## Golden rule
 
-**Every check answers a different question.** Syntax: "can Ansible read
-it?" Lint: "is it written well?" A second run: "is it idempotent?" Smoke
-tests: "does the server do its job?" Passing one says nothing about the others.
+**Every check answers a different question.** Syntax: "can Ansible read it?" Lint: "is it written well?" A second run: "is it idempotent?" Smoke tests: "does the server do its job?" Passing one says nothing about the others.
 
 ## Prerequisites
 
@@ -26,7 +22,7 @@ tests: "does the server do its job?" Passing one says nothing about the others.
     ansible-lint --version       # 25.x or later
     docker ps                    # lb1, app1, app2, db1 running
 
-`ansible-lint` installs its own copy of `ansible-core` in its pipx environment.
+`ansible-lint` installs its own copy of `ansible-core` in its pipx environment.  
 That is normal.
 
 ---
@@ -49,24 +45,20 @@ That is normal.
     ansible-playbook --syntax-check site.yml verify.yml
     ansible-playbook --syntax-check broken/syntax.yml
 
-Fix the error it reports, run the check again, and repeat until it prints
-`playbook: broken/syntax.yml`.
+Fix the error it reports, run the check again, and repeat until it prints `playbook: broken/syntax.yml`.
 
 **Expect**
 
 - `site.yml` and `verify.yml`: only `playbook: <name>`.
-- `broken/syntax.yml`, first: `conflicting action statements: ansible.builtin.apt, notfiy`.
-  Fix the typo (`notify`).
-- Then: `conflicting action statements: ansible.builtin.copy, content`.
-  Indent `content` and `dest` under `ansible.builtin.copy:`.
+- `broken/syntax.yml`, first: `conflicting action statements: ansible.builtin.apt, notfiy`. Fix the typo (`notify`).
+- Then: `conflicting action statements: ansible.builtin.copy, content`. Indent `content` and `dest` under `ansible.builtin.copy:`.
 
 **Why**
 
-`--syntax-check` parses the playbook, roles and includes **without
-connecting anywhere**, in about a second. It catches YAML errors, unknown
-task keywords and misplaced arguments. Ansible reads `notfiy` and `content`
-as a second **action** on the task, hence "conflicting action statements". It
-reports one error at a time.
+`--syntax-check` parses the playbook, roles and includes **without connecting anywhere**, in about a second.  
+It catches YAML errors, unknown task keywords and misplaced arguments.  
+Ansible reads `notfiy` and `content` as a second **action** on the task, hence "conflicting action statements".  
+It reports one error at a time.
 
 ---
 
@@ -81,17 +73,16 @@ Run the now-valid playbook, **twice**:
 
 **Expect**
 
-- First run: `Install nginx` changes, then
-  `ERROR: The requested handler 'Reload nginx' was not found ...`.
+- First run: `Install nginx` changes, then `ERROR: The requested handler 'Reload nginx' was not found ...`.
 - Second run: **green**. `changed=1` for the page, no error.
 
 **Why**
 
-The task notifies a handler that does not exist. Ansible only looks it up
-**when the task reports a change**, so the error appears on a fresh server
-and never again. Neither the syntax check nor `ansible-lint` finds it. Only a
-run against a **fresh** server does. This is why serious role testing
-(Molecule, at the end of this session) creates new servers for every test.
+The task notifies a handler that does not exist.  
+Ansible only looks it up **when the task reports a change**, so the error appears on a fresh server and never again.  
+Neither the syntax check nor `ansible-lint` finds it.  
+Only a run against a **fresh** server does.  
+This is why serious role testing (Molecule, at the end of this session) creates new servers for every test.
 
 Fix it: remove the `notify:` line (nothing needs a reload here), and keep the file.
 
@@ -106,17 +97,12 @@ Fix it: remove the `notify:` line (nothing needs a reload here), and keep the fi
 
 **Expect**
 
-- `broken/sloppy.yml` (which works!): `Failed: 15 failure(s), 1 warning(s)`
-  and `Profile 'production' was required, but 'min' profile passed`. The summary
-  lists `fqcn`, `name`, `no-free-form`, `package-latest`, `risky-file-permissions`,
-  `no-changed-when`, `command-instead-of-shell`, `yaml`, `jinja`.
-- `ansible-lint` alone lints the whole project (minus `broken/`, see
-  `.ansible-lint`): `Passed: 0 failure(s) ... Profile 'production' was required, and it passed.`
+- `broken/sloppy.yml` (which works!): `Failed: 15 failure(s), 1 warning(s)` and `Profile 'production' was required, but 'min' profile passed`. The summary lists `fqcn`, `name`, `no-free-form`, `package-latest`, `risky-file-permissions`, `no-changed-when`, `command-instead-of-shell`, `yaml`, `jinja`.
+- `ansible-lint` alone lints the whole project (minus `broken/`, see `.ansible-lint`): `Passed: 0 failure(s) ... Profile 'production' was required, and it passed.`
 
 **Why**
 
-Lint checks **how** a playbook is written, against rules that come from
-experience:
+Lint checks **how** a playbook is written, against rules that come from experience:
 
 | Rule | Problem |
 |---|---|
@@ -128,8 +114,8 @@ experience:
 | `command-instead-of-shell` | `shell` invites quoting bugs and injection when nothing needs it |
 | `name` / `yaml` / `jinja` | Unnamed plays, `yes` instead of `true`, `{{x}}` instead of `{{ x }}` |
 
-The **profile** (`min` < `basic` < `moderate` < `safety` < `shared` <
-`production`) sets how strict. `.ansible-lint` makes this project require `production`.
+The **profile** (`min` < `basic` < `moderate` < `safety` < `shared` < `production`) sets how strict.  
+`.ansible-lint` makes this project require `production`.
 
 ---
 
@@ -145,21 +131,16 @@ Fix the remaining findings by hand, until `ansible-lint broken/tidy.yml` passes.
 
 **Expect**
 
-- `Modified 1 file.` and `Failed: 4 failure(s)`: about 11 findings were fixed
-  automatically (FQCN, free-form, `true`, task name case, Jinja spacing).
-- The 4 that remain need a decision: `name[play]`, `package-latest`,
-  `risky-file-permissions`, `no-changed-when`.
-- `--fix` also leaves odd formatting (an empty line after `ansible.builtin.apt:`,
-  `update_cache: "yes"` as a string). **Review an autofix like any other diff.**
+- `Modified 1 file.` and `Failed: 4 failure(s)`: about 11 findings were fixed automatically (FQCN, free-form, `true`, task name case, Jinja spacing).
+- The 4 that remain need a decision: `name[play]`, `package-latest`, `risky-file-permissions`, `no-changed-when`.
+- `--fix` also leaves odd formatting (an empty line after `ansible.builtin.apt:`, `update_cache: "yes"` as a string). **Review an autofix like any other diff.**
 
 **Why**
 
-The remaining ones are judgment calls: give the play a `name:`, use
-`state: present`, add `mode: "0644"`, and add `changed_when: false` to the
-read-only `nginx -v`.
+The remaining ones are judgment calls: give the play a `name:`, use `state: present`, add `mode: "0644"`, and add `changed_when: false` to the read-only `nginx -v`.
 
-Now look at the last task, `Restart nginx`. It passes every rule, and it
-restarts nginx **on every run**: lint cannot know that you did not mean it.
+Now look at the last task, `Restart nginx`.  
+It passes every rule, and it restarts nginx **on every run**: lint cannot know that you did not mean it.  
 Step 6 catches that kind of bug.
 
 ---
@@ -182,16 +163,14 @@ Now break the servers in two different ways, and verify again:
 **Expect**
 
 - First `verify.yml`: `failed=0` on both.
-- After breaking: `app2`: `nginx is not running or not enabled on app2`;
-  `app1`: `"assertion": "page.stat.mode == '0644'"`.
+- After breaking: `app2`: `nginx is not running or not enabled on app2`; `app1`: `"assertion": "page.stat.mode == '0644'"`.
 - `site.yml` repairs both (`changed=1` each), and `verify.yml` passes again.
 
 **Why**
 
-`site.yml` describes **what to do**. `verify.yml` describes **what must be
-true**, checked from outside: services from `service_facts`, a file with
-`stat`, and the page fetched **from `lb1`** (`delegate_to`), the way users reach it.
-`assert` with a `fail_msg` turns a check into a readable test failure.
+`site.yml` describes **what to do**.  
+`verify.yml` describes **what must be true**, checked from outside: services from `service_facts`, a file with `stat`, and the page fetched **from `lb1`** (`delegate_to`), the way users reach it.  
+`assert` with a `fail_msg` turns a check into a readable test failure.  
 Smoke tests also catch changes made by hand, outside Ansible ("drift").
 
 ---
@@ -215,23 +194,16 @@ Run `./ci.sh` again, then remove the task.
 **Expect**
 
 - Five stages, ending with `All checks passed.`
-- With the restart task: `lint` still passes, but
-  `4/5 idempotence` shows `changed=1` and
-  `FAIL: the second run changed something; the playbook is not idempotent`.
-  The script stops there (exit code 1).
+- With the restart task: `lint` still passes, but `4/5 idempotence` shows `changed=1` and `FAIL: the second run changed something; the playbook is not idempotent`. The script stops there (exit code 1).
 
 **Why**
 
-The stages are ordered **cheapest first**: syntax and lint need no servers and
-fail in seconds, before anything is touched. The **idempotence stage**
-(apply twice, the second must change nothing) catches what lint cannot:
-restarts on every run, `command` tasks without `changed_when`, templates with
-timestamps. In GitHub Actions or GitLab CI the same script is a single job step.
+The stages are ordered **cheapest first**: syntax and lint need no servers and fail in seconds, before anything is touched.  
+The **idempotence stage** (apply twice, the second must change nothing) catches what lint cannot: restarts on every run, `command` tasks without `changed_when`, templates with timestamps.  
+In GitHub Actions or GitLab CI the same script is a single job step.
 
-**Molecule** (`pipx install molecule`) is the standard tool that packages
-this for a role: `create` fresh servers (containers), `converge`
-(apply), `idempotence`, `verify`, `destroy`. It does what `ci.sh` does, but
-on throwaway servers, which also catches Step 2's bug every time.
+**Molecule** (`pipx install molecule`) is the standard tool that packages this for a role: `create` fresh servers (containers), `converge` (apply), `idempotence`, `verify`, `destroy`.  
+It does what `ci.sh` does, but on throwaway servers, which also catches Step 2's bug every time.
 
 ---
 
@@ -266,10 +238,6 @@ Session 11 starts from fresh servers.
 
 ## Stretch ideas
 
-- Turn `ci.sh` into a GitHub Actions workflow (`ubuntu-latest` has Docker:
-  start `lab-env`, then run the script).
-- `pipx install molecule` and `pipx inject molecule molecule-plugins[docker]`,
-  then `molecule init scenario` in `roles/webserver` and make
-  `molecule test` pass.
-- Add a custom rule: an `.ansible-lint` `warn_list`/`skip_list` entry, and a
-  `# noqa: <rule>` comment on one task. When is each acceptable?
+- Turn `ci.sh` into a GitHub Actions workflow (`ubuntu-latest` has Docker: start `lab-env`, then run the script).
+- `pipx install molecule` and `pipx inject molecule molecule-plugins[docker]`, then `molecule init scenario` in `roles/webserver` and make `molecule test` pass.
+- Add a custom rule: an `.ansible-lint` `warn_list`/`skip_list` entry, and a `# noqa: <rule>` comment on one task. When is each acceptable?

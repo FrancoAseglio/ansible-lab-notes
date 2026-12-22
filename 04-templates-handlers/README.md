@@ -2,21 +2,17 @@
 
 **Work from this directory:** `cd 04-templates-handlers`
 
-**Goal:** generate configuration files from **Jinja2 templates**, different
-on every host, and restart or reload services **only when their configuration
-actually changed**, using **handlers**. You build a small load-balanced site:
-nginx on both app servers, and nginx on `lb1` spreading requests across them.
+**Goal:** generate configuration files from **Jinja2 templates**, different on every host, and restart or reload services **only when their configuration actually changed**, using **handlers**.  
+You build a small load-balanced site: nginx on both app servers, and nginx on `lb1` spreading requests across them.
 
-**Starting state:** fresh lab servers.
+**Starting state:** fresh lab servers.  
 **Ending state:** `localhost:8080` alternating between `app1` and `app2`.
 
-Read `group_vars/all.yml`, `templates/index.html.j2`,
-`templates/nginx-lb.conf.j2`, then `site.yml`.
+Read `group_vars/all.yml`, `templates/index.html.j2`, `templates/nginx-lb.conf.j2`, then `site.yml`.
 
 ## Golden rule
 
-**Never replace a service's configuration without testing it first.**
-`validate:` checks the new file before it goes live.
+**Never replace a service's configuration without testing it first.** `validate:` checks the new file before it goes live.
 
 ## Prerequisites
 
@@ -47,18 +43,15 @@ Read `group_vars/all.yml`, `templates/index.html.j2`,
 
 **Expect**
 
-- Recap: `changed` on all three hosts, and on `lb1` a line
-  `RUNNING HANDLER [Reload nginx]`.
+- Recap: `changed` on all three hosts, and on `lb1` a line `RUNNING HANDLER [Reload nginx]`.
 - The four `curl` lines alternate: `app1`, `app2`, `app1`, `app2`.
 - `X-Upstream: 172.x.x.x:80`: the app server that answered.
-- `app1`'s page names **app1**, its own IP and OS, the vCPU line (only if it
-  has more than 2), and `Other app servers: app2`.
+- `app1`'s page names **app1**, its own IP and OS, the vCPU line (only if it has more than 2), and `Other app servers: app2`.
 - The `upstream` block lists `server app1:80;` and `server app2:80;`.
 
 **Why**
 
-`template` works like `copy`, but first renders the file with Jinja2, **on the
-control node**, separately for each host, using that host's variables and facts:
+`template` works like `copy`, but first renders the file with Jinja2, **on the control node**, separately for each host, using that host's variables and facts:
 
 | Syntax | Does |
 |---|---|
@@ -68,13 +61,12 @@ control node**, separately for each host, using that host's variables and facts:
 | `{# ... #}` | comment, not copied |
 | `x \| filter` | transform: `join`, `difference`, `default`, `int`... |
 
-The upstream list is built from `groups['app']`. Add a server to the inventory
-and the load balancer picks it up on the next run, with no edit to the template.
+The upstream list is built from `groups['app']`.  
+Add a server to the inventory and the load balancer picks it up on the next run, with no edit to the template.  
 `{{ ansible_managed }}` writes a "this file is managed by Ansible" header.
 
-`lb_worker_processes: 1` keeps nginx to one worker, so round robin alternates
-cleanly. With several workers, each keeps its own counter, and the
-spread looks uneven over a few requests.
+`lb_worker_processes: 1` keeps nginx to one worker, so round robin alternates cleanly.  
+With several workers, each keeps its own counter, and the spread looks uneven over a few requests.
 
 ---
 
@@ -86,15 +78,14 @@ spread looks uneven over a few requests.
 
 **Expect**
 
-- `changed=0` on the app servers. On `lb1`, the template task is `ok`, and
-  `RUNNING HANDLER` **does not appear**.
+- `changed=0` on the app servers. On `lb1`, the template task is `ok`, and `RUNNING HANDLER` **does not appear**.
 
 **Why**
 
-`notify: Reload nginx` fires only when the task reports **changed**. Handlers
-run **once**, at the end of the play (or at `flush_handlers`), however many
-tasks notified them. Ten config files changed means one reload, and none changed
-means no reload. This is how a playbook avoids restarting services for nothing.
+`notify: Reload nginx` fires only when the task reports **changed**.  
+Handlers run **once**, at the end of the play (or at `flush_handlers`), however many tasks notified them.  
+Ten config files changed means one reload, and none changed means no reload.  
+This is how a playbook avoids restarting services for nothing.
 
 ---
 
@@ -108,20 +99,16 @@ means no reload. This is how a playbook avoids restarting services for nothing.
 **Expect**
 
 - `--diff` shows the rendered change: `+        least_conn;`.
-- The order of events on `lb1`: `Render the load balancer configuration` → `changed`,
-  `Make sure nginx runs` → `ok`, `Run pending handlers now`,
-  `RUNNING HANDLER [Reload nginx]` → `changed`,
-  `Check that the load balancer answers` → `ok`.
+- The order of events on `lb1`: `Render the load balancer configuration` → `changed`, `Make sure nginx runs` → `ok`, `Run pending handlers now`, `RUNNING HANDLER [Reload nginx]` → `changed`, `Check that the load balancer answers` → `ok`.
 
 **Why**
 
-`meta: flush_handlers` runs the notified handlers **at that point** instead of
-at the end of the play. Without it, the `uri` check would test the **old**
-configuration, because the reload would not have happened yet. "Change, apply,
-then verify" is a pattern worth copying.
+`meta: flush_handlers` runs the notified handlers **at that point** instead of at the end of the play.  
+Without it, the `uri` check would test the **old** configuration, because the reload would not have happened yet.  
+"Change, apply, then verify" is a pattern worth copying.
 
-`reloaded` (not `restarted`) tells nginx to re-read its config without
-dropping connections. Use whichever the service supports.
+`reloaded` (not `restarted`) tells nginx to re-read its config without dropping connections.  
+Use whichever the service supports.
 
 ---
 
@@ -136,21 +123,19 @@ dropping connections. Use whichever the service supports.
 
 **Expect**
 
-- `fatal: [lb1]: FAILED! => ... "msg": "failed to validate"`, with
-  `[emerg] ... unknown directive "fastest"` in `stderr`.
+- `fatal: [lb1]: FAILED! => ... "msg": "failed to validate"`, with `[emerg] ... unknown directive "fastest"` in `stderr`.
 - `curl` still returns `200`. The live file still has `ip_hash` from Step 3.
 - Several `nginx.conf.<n>.<date>~` files: the `backup: true` copies.
 
 **Why**
 
-`validate: nginx -t -c %s` runs on the **new** file (`%s` is its temporary
-path) **before** it replaces the old one. If the command fails, the task
-fails, and the server keeps the working configuration. Most daemons have such
-a check: `sshd -t -f %s`, `visudo -cf %s`, `named-checkconf %s`... Use it
-whenever one exists.
+`validate: nginx -t -c %s` runs on the **new** file (`%s` is its temporary path) **before** it replaces the old one.  
+If the command fails, the task fails, and the server keeps the working configuration.  
+Most daemons have such a check: `sshd -t -f %s`, `visudo -cf %s`, `named-checkconf %s`...  
+Use it whenever one exists.
 
-`backup: true` keeps a timestamped copy of every file it replaces. It is handy
-for rolling back by hand, but those copies pile up, so clean them now and then.
+`backup: true` keeps a timestamped copy of every file it replaces.  
+It is handy for rolling back by hand, but those copies pile up, so clean them now and then.
 
 ---
 
@@ -163,15 +148,13 @@ for rolling back by hand, but those copies pile up, so clean them now and then.
 
 **Expect**
 
-- `lb1` changes (back to round robin), the handler reloads nginx, and the
-  check passes.
+- `lb1` changes (back to round robin), the handler reloads nginx, and the check passes.
 - The site alternates again.
 
 **Why**
 
-Without `-e`, the value comes back from `group_vars/all.yml`, so the
-playbook returns every server to what the **files** describe. One-off `-e`
-values do not stick, and that is a good thing.
+Without `-e`, the value comes back from `group_vars/all.yml`, so the playbook returns every server to what the **files** describe.  
+One-off `-e` values do not stick, and that is a good thing.
 
 ---
 
@@ -206,9 +189,6 @@ Session 5 (`../05-conditionals-loops/`) starts from fresh servers.
 
 ## Stretch ideas
 
-- Add `weight=3` to `app1` in the upstream, using a `host_vars/app1.yml` variable
-  and `{% if %}` in the template.
-- Add a second handler, `Restart nginx`, and use `listen:` so two handlers
-  answer one notification.
-- Render a `/etc/hosts`-style file on every server from `groups['all']` and
-  `hostvars`, with one line per host.
+- Add `weight=3` to `app1` in the upstream, using a `host_vars/app1.yml` variable and `{% if %}` in the template.
+- Add a second handler, `Restart nginx`, and use `listen:` so two handlers answer one notification.
+- Render a `/etc/hosts`-style file on every server from `groups['all']` and `hostvars`, with one line per host.
