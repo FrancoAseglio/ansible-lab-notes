@@ -228,7 +228,21 @@ That is the split working as intended.
     (cd terraform && terraform state list)                 # nothing
 
 This was the last session.  
-The four lab servers can be removed with `docker compose -f ../lab-env/compose.yaml down --volumes`.
+To remove the four lab servers too, see Tear down below.
+
+---
+
+## Tear down
+
+Stopping here? Remove everything the labs created, so nothing is left on your machine:
+
+    ../lab-env/teardown.sh
+
+It ends with `No lab servers, networks or images left.`  
+It also runs `terraform destroy` if servers are left, and deletes the Terraform state, `.terraform/` and `inventory/hosts.ini`.  
+Your edits to the lab files are kept and listed: `git restore <file>` undoes one.  
+The next lab's Bootstrap (`../lab-env/reset.sh`) builds everything again.  
+Going straight on to the next lab? Skip this step.
 
 ---
 

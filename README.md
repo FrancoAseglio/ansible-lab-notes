@@ -54,9 +54,9 @@ Reset them to a clean state (most labs start this way):
 
     ./lab-env/reset.sh
 
-Remove them when you are done:
+Remove everything when you are done (servers, image and the files the labs created):
 
-    docker compose -f lab-env/compose.yaml down --volumes
+    ./lab-env/teardown.sh
 
 The containers run **privileged** (systemd needs it) and accept the lab key only.  
 They are for learning on your own machine: never expose them.
@@ -120,31 +120,24 @@ The app in `app/` is a copy of the one in the Docker lab notes, so this reposito
 
 ## Remove everything
 
-`lab-env/reset.sh` gives you fresh servers, and keeps their image so it is fast.  
-When you finish the series, or need the disk space back, this removes everything the labs created.  
-`lab-env/setup.sh` builds it all again.
+Every lab works the same way:
 
-```bash
-# Lab 12's servers, if they are still running
-(cd 12-terraform-and-ansible/terraform && terraform destroy -auto-approve)
+- **Start:** the lab's Bootstrap runs `../lab-env/reset.sh`, which gives you fresh servers (building them if needed).
+- **End:** the lab's Tear down runs `../lab-env/teardown.sh`, which removes everything the labs created:
+  - the four servers, their volumes, the `ansible-lab` network and the `ansible-lab-node` image
+  - Lab 12's servers and `tf-ansible` network, if any are left
+  - the gitignored files the labs create on your machine: the lab SSH key, Ansible's cache, Galaxy collections, vault files, generated keys, Terraform state and the generated inventory
 
-# the four lab servers, their volumes and network, and their image
-docker compose -f lab-env/compose.yaml down --volumes --remove-orphans --rmi all
-docker image rm ubuntu:24.04
+Going straight on to the next lab? Skip the tear down: the next Bootstrap resets the servers anyway.
 
-# build cache
-docker builder prune -af
-```
+The script keeps two things:
 
-For a fresh start, also delete the files the labs create on your Mac (all gitignored):  
-the lab SSH key `lab-env/ssh/`, vault password files `.vault-pass*`, `08-vault-secrets/group_vars/all/vault.yml`, `08-vault-secrets/host_vars/`, `11-security-hardening/.keys/`, and Lab 12's `terraform.tfstate*` and `.terraform/`.  
-`git status --ignored` lists them.
+- **Your edits to the lab files.** It lists them; `git restore <file>` undoes one.
+- **Docker's build cache**, so the next build is quick. It is shared with every other project on your machine. To clear it anyway: `docker builder prune -af`.
 
 Notes:
 
-- An error such as `No such image` or `not found` only means that thing is already gone.
-- `docker builder prune` clears the build cache of the whole machine, not only these labs'.
-- [Observability Lab Notes](../observability-lab-notes/) Lab 12 uses these servers: remove them after you finish it.
+- [Observability Lab Notes](../observability-lab-notes/) Lab 12 uses these servers: tear down after you finish it.
 
 Check:  
 `docker ps -a --filter label=lab.role` and `docker image ls ansible-lab-node` show nothing,  

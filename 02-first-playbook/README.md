@@ -181,6 +181,19 @@ Session 3 (`../03-variables-facts/`) starts from fresh servers.
 
 ---
 
+## Tear down
+
+Stopping here? Remove everything the labs created, so nothing is left on your machine:
+
+    ../lab-env/teardown.sh
+
+It ends with `No lab servers, networks or images left.`  
+Your edits to the lab files are kept and listed: `git restore <file>` undoes one.  
+The next lab's Bootstrap (`../lab-env/reset.sh`) builds everything again.  
+Going straight on to the next lab? Skip this step.
+
+---
+
 ## Troubleshooting
 
 | Symptom | Check |
