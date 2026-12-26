@@ -7,6 +7,7 @@ window.Quiz.questionData.push({
     {
       "type": "mcq",
       "difficulty": "Easy",
+      "core": true,
       "category": "Inventory plugins",
       "assessmentArea": "fundamentals",
       "source": "09-dynamic-inventory/README.md",
@@ -50,6 +51,7 @@ window.Quiz.questionData.push({
     {
       "type": "mcq",
       "difficulty": "Intermediate",
+      "core": true,
       "category": "Plugin options",
       "assessmentArea": "repo-recall",
       "source": "09-dynamic-inventory/inventory/docker.yml",
@@ -76,6 +78,7 @@ window.Quiz.questionData.push({
     {
       "type": "mcq",
       "difficulty": "Intermediate",
+      "core": true,
       "category": "Scaling",
       "assessmentArea": "repo-recall",
       "source": "09-dynamic-inventory/README.md",
@@ -92,6 +95,7 @@ window.Quiz.questionData.push({
     {
       "type": "tf",
       "difficulty": "Intermediate",
+      "core": true,
       "category": "Risks",
       "assessmentArea": "fundamentals",
       "source": "09-dynamic-inventory/README.md",
@@ -102,6 +106,7 @@ window.Quiz.questionData.push({
     {
       "type": "command",
       "difficulty": "Easy",
+      "core": true,
       "category": "Inspecting",
       "assessmentArea": "fundamentals",
       "source": "09-dynamic-inventory/README.md",
@@ -112,6 +117,62 @@ window.Quiz.questionData.push({
       ],
       "canonicalAnswer": "ansible-inventory --graph",
       "explanation": "`--graph` shows the structure; `--host <name>` shows one host's variables; `--list` dumps everything as JSON."
+    },
+    {
+      "type": "match",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Static and dynamic",
+      "assessmentArea": "fundamentals",
+      "source": "09-dynamic-inventory/README.md",
+      "prompt": "Match each kind of inventory, or part of it, with its description:",
+      "pairs": [
+        {
+          "left": "Static inventory",
+          "right": "A list you write by hand"
+        },
+        {
+          "left": "Dynamic inventory",
+          "right": "A list looked up again on every run"
+        },
+        {
+          "left": "Inventory plugin",
+          "right": "The part of Ansible that asks Docker or AWS"
+        },
+        {
+          "left": "Label",
+          "right": "A mark on a container, used to choose its group"
+        }
+      ],
+      "explanation": "When servers come and go, the list should come from the system that creates them."
+    },
+    {
+      "type": "tf",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Same playbook",
+      "assessmentArea": "fundamentals",
+      "source": "09-dynamic-inventory/README.md",
+      "prompt": "To use a dynamic inventory, you must rewrite the `hosts:` lines of your playbooks.",
+      "correct": false,
+      "explanation": "The playbook still says `hosts: app`. It does not know where the list of servers came from."
+    },
+    {
+      "type": "mcq",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "A server leaves",
+      "assessmentArea": "repo-recall",
+      "source": "09-dynamic-inventory/README.md",
+      "prompt": "You delete the container `app3`. What must you change in the inventory?",
+      "options": [
+        "Remove its line from `groups.ini`",
+        "Remove its label from `docker.yml`",
+        "Mark it as `absent`",
+        "Nothing: it is no longer in the list on the next run"
+      ],
+      "correct": 3,
+      "explanation": "Ansible asks Docker again on every run. Run `site.yml` once more, so the load balancer stops using it too."
     }
   ]
 });

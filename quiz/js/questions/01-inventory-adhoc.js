@@ -50,6 +50,7 @@ window.Quiz.questionData.push({
     {
       "type": "mcq",
       "difficulty": "Easy",
+      "core": true,
       "category": "Inventory",
       "assessmentArea": "artifact-application",
       "source": "01-inventory-adhoc/inventory.ini",
@@ -93,6 +94,7 @@ window.Quiz.questionData.push({
     {
       "type": "command",
       "difficulty": "Easy",
+      "core": true,
       "category": "become",
       "assessmentArea": "fundamentals",
       "source": "01-inventory-adhoc/README.md",
@@ -113,6 +115,7 @@ window.Quiz.questionData.push({
     {
       "type": "mcq",
       "difficulty": "Intermediate",
+      "core": true,
       "category": "Check mode",
       "assessmentArea": "fundamentals",
       "source": "01-inventory-adhoc/README.md",
@@ -125,6 +128,68 @@ window.Quiz.questionData.push({
       ],
       "correct": 2,
       "explanation": "Check mode is a dry run; diff shows what would change inside files. Together they are Ansible's closest thing to a plan."
+    },
+    {
+      "type": "match",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Reading a command",
+      "assessmentArea": "fundamentals",
+      "source": "01-inventory-adhoc/README.md",
+      "prompt": "In `ansible app -b -m apt -a 'name=tree state=present'`, match each part with the question it answers:",
+      "pairs": [
+        {
+          "left": "`app`",
+          "right": "Where: which servers?"
+        },
+        {
+          "left": "`-b`",
+          "right": "As who: as root?"
+        },
+        {
+          "left": "`-m apt`",
+          "right": "Which tool?"
+        },
+        {
+          "left": "`-a 'name=tree state=present'`",
+          "right": "With which details?"
+        }
+      ],
+      "explanation": "Every Ansible command can be split this way. Read aloud: on the app servers, as root, use apt to make sure tree is present."
+    },
+    {
+      "type": "mcq",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Idempotence",
+      "assessmentArea": "fundamentals",
+      "source": "01-inventory-adhoc/README.md",
+      "prompt": "`tree` is already installed and you run the same `apt` command with `state=present` again. What does Ansible report?",
+      "options": [
+        "`CHANGED`, because it installs the package again",
+        "`SUCCESS` with `\"changed\": false`, because there is nothing to do",
+        "`FAILED`, because the package already exists",
+        "`UNREACHABLE`, because apt is busy"
+      ],
+      "correct": 1,
+      "explanation": "`state=present` means \"tree is installed\", not \"install tree\". If that is already true, Ansible does nothing."
+    },
+    {
+      "type": "mcq",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "become",
+      "assessmentArea": "fundamentals",
+      "source": "01-inventory-adhoc/README.md",
+      "prompt": "You run the `apt` module without `-b` and get `Permission denied`. Why?",
+      "options": [
+        "The SSH key is wrong",
+        "The package does not exist",
+        "The server is switched off",
+        "Installing software needs root, and `-b` is what asks for it"
+      ],
+      "correct": 3,
+      "explanation": "`-b` (become) works like `sudo`. A wrong key or a stopped server would show `UNREACHABLE` instead."
     }
   ]
 });

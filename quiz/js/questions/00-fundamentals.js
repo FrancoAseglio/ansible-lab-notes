@@ -7,6 +7,7 @@ window.Quiz.questionData.push({
     {
       "type": "tf",
       "difficulty": "Easy",
+      "core": true,
       "category": "Architecture",
       "assessmentArea": "fundamentals",
       "prompt": "Ansible is agentless: the managed servers need SSH and Python, but no Ansible software or daemon.",
@@ -16,6 +17,7 @@ window.Quiz.questionData.push({
     {
       "type": "match",
       "difficulty": "Easy",
+      "core": true,
       "category": "Vocabulary",
       "assessmentArea": "fundamentals",
       "prompt": "Match each term with its meaning:",
@@ -46,6 +48,7 @@ window.Quiz.questionData.push({
     {
       "type": "mcq",
       "difficulty": "Easy",
+      "core": true,
       "category": "Idempotence",
       "assessmentArea": "fundamentals",
       "prompt": "What does it mean that a well-written playbook is idempotent?",
@@ -86,6 +89,7 @@ window.Quiz.questionData.push({
     {
       "type": "command",
       "difficulty": "Easy",
+      "core": true,
       "category": "Ad-hoc",
       "assessmentArea": "fundamentals",
       "prompt": "Write the ad-hoc command that checks that Ansible can log in and run Python on every host in the inventory.",

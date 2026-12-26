@@ -7,6 +7,7 @@ window.Quiz.questionData.push({
     {
       "type": "match",
       "difficulty": "Easy",
+      "core": true,
       "category": "Role layout",
       "assessmentArea": "fundamentals",
       "source": "06-roles-collections/README.md",
@@ -54,6 +55,7 @@ window.Quiz.questionData.push({
     {
       "type": "tf",
       "difficulty": "Intermediate",
+      "core": true,
       "category": "Dependencies",
       "assessmentArea": "repo-recall",
       "source": "06-roles-collections/README.md",
@@ -64,6 +66,7 @@ window.Quiz.questionData.push({
     {
       "type": "command",
       "difficulty": "Intermediate",
+      "core": true,
       "category": "Collections",
       "assessmentArea": "repo-recall",
       "source": "06-roles-collections/README.md",
@@ -109,6 +112,51 @@ window.Quiz.questionData.push({
       ],
       "correct": 2,
       "explanation": "Static imports show their tasks in `--list-tasks` and accept tags normally; dynamic includes can use `loop` and variables computed at run time."
+    },
+    {
+      "type": "tf",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Roles",
+      "assessmentArea": "fundamentals",
+      "source": "06-roles-collections/README.md",
+      "prompt": "Moving tasks from a playbook into a role changes what happens on the servers.",
+      "correct": false,
+      "explanation": "Roles only change how your files are organised. The same tasks run, with the same result."
+    },
+    {
+      "type": "mcq",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Defaults",
+      "assessmentArea": "fundamentals",
+      "source": "06-roles-collections/README.md",
+      "prompt": "A role has `common_timezone: UTC` in `defaults/main.yml`. Your project needs `Europe/Rome`. What is the best way?",
+      "options": [
+        "Edit the default inside the role",
+        "Copy the role and give it a new name",
+        "Set `common_timezone: Europe/Rome` in `group_vars/all.yml`",
+        "Change the time zone by hand after each run"
+      ],
+      "correct": 2,
+      "explanation": "Defaults are the weakest values, so your project can override them without touching the role. Other projects can then keep using it."
+    },
+    {
+      "type": "mcq",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Pinning",
+      "assessmentArea": "fundamentals",
+      "source": "06-roles-collections/README.md",
+      "prompt": "Why does `requirements.yml` ask for an exact version of a collection?",
+      "options": [
+        "So that everyone gets the same version, today and next month",
+        "Because Galaxy refuses requests without a version",
+        "To make the download faster",
+        "Because old versions are more secure"
+      ],
+      "correct": 0,
+      "explanation": "Without a pinned version, the same playbook could behave differently after a new release."
     }
   ]
 });

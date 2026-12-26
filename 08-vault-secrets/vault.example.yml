@@ -1,5 +1,5 @@
 ---
-# Example secrets for Session 8. Step 1 copies this file to
+# Example secrets for Session 8. Step 2 copies this file to
 # group_vars/all/vault.yml and encrypts it. Never commit the plain copy.
 vault_admin_password: change-me-1
 vault_items_api_token: tok-1111-aaaa

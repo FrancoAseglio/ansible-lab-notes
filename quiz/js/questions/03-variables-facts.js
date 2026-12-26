@@ -7,6 +7,7 @@ window.Quiz.questionData.push({
     {
       "type": "match",
       "difficulty": "Intermediate",
+      "core": true,
       "category": "Precedence",
       "assessmentArea": "repo-recall",
       "source": "03-variables-facts/README.md",
@@ -30,6 +31,7 @@ window.Quiz.questionData.push({
     {
       "type": "mcq",
       "difficulty": "Intermediate",
+      "core": true,
       "category": "Precedence",
       "assessmentArea": "fundamentals",
       "source": "03-variables-facts/README.md",
@@ -62,6 +64,7 @@ window.Quiz.questionData.push({
     {
       "type": "mcq",
       "difficulty": "Intermediate",
+      "core": true,
       "category": "register",
       "assessmentArea": "artifact-application",
       "source": "03-variables-facts/facts.yml",
@@ -117,6 +120,64 @@ window.Quiz.questionData.push({
       ],
       "correct": 3,
       "explanation": "Both locations are read automatically, with a file (or folder) named after the group or host. No `include` is needed."
+    },
+    {
+      "type": "match",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Where values live",
+      "assessmentArea": "fundamentals",
+      "source": "03-variables-facts/README.md",
+      "prompt": "Match each file with the servers that get its values:",
+      "pairs": [
+        {
+          "left": "`group_vars/all.yml`",
+          "right": "Every server"
+        },
+        {
+          "left": "`group_vars/app.yml`",
+          "right": "The servers in the group `app`"
+        },
+        {
+          "left": "`host_vars/app2.yml`",
+          "right": "Only the server `app2`"
+        }
+      ],
+      "explanation": "The file name does the work. Ansible loads these files by itself, and the closest value wins."
+    },
+    {
+      "type": "mcq",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Facts",
+      "assessmentArea": "fundamentals",
+      "source": "03-variables-facts/README.md",
+      "prompt": "A playbook uses `ansible_facts['default_ipv4']['address']`. Where does this value come from?",
+      "options": [
+        "You write it in `group_vars/all.yml`",
+        "It is the address in your inventory",
+        "Ansible Galaxy provides it",
+        "Ansible collects it from the server during Gathering Facts"
+      ],
+      "correct": 3,
+      "explanation": "Facts are values Ansible discovers by itself, such as the IP address, the system version or the memory."
+    },
+    {
+      "type": "mcq",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "register",
+      "assessmentArea": "fundamentals",
+      "source": "03-variables-facts/README.md",
+      "prompt": "What does `register: disk` do on a task?",
+      "options": [
+        "Saves the result of the task in a variable called `disk`",
+        "Writes the result to the disk of the server",
+        "Runs the task only if a disk is present",
+        "Gives the task the name `disk`"
+      ],
+      "correct": 0,
+      "explanation": "A later task can then use parts of it, such as `disk.stdout_lines[0]`, the first line of the output."
     }
   ]
 });

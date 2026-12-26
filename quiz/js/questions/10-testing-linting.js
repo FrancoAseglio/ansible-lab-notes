@@ -7,6 +7,7 @@ window.Quiz.questionData.push({
     {
       "type": "mcq",
       "difficulty": "Intermediate",
+      "core": true,
       "category": "Syntax check",
       "assessmentArea": "repo-recall",
       "source": "10-testing-linting/broken/syntax.yml",
@@ -64,6 +65,7 @@ window.Quiz.questionData.push({
     {
       "type": "mcq",
       "difficulty": "Intermediate",
+      "core": true,
       "category": "ansible-lint",
       "assessmentArea": "repo-recall",
       "source": "10-testing-linting/README.md",
@@ -80,6 +82,7 @@ window.Quiz.questionData.push({
     {
       "type": "mcq",
       "difficulty": "Advanced",
+      "core": true,
       "category": "Idempotence",
       "assessmentArea": "fundamentals",
       "source": "10-testing-linting/ci.sh",
@@ -129,6 +132,7 @@ window.Quiz.questionData.push({
     {
       "type": "command",
       "difficulty": "Easy",
+      "core": true,
       "category": "Syntax check",
       "assessmentArea": "fundamentals",
       "source": "10-testing-linting/README.md",
@@ -140,6 +144,62 @@ window.Quiz.questionData.push({
       ],
       "canonicalAnswer": "ansible-playbook --syntax-check site.yml",
       "explanation": "The cheapest check, so it comes first in CI. It reports one error at a time."
+    },
+    {
+      "type": "match",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Four checks",
+      "assessmentArea": "fundamentals",
+      "source": "10-testing-linting/README.md",
+      "prompt": "Match each check with the question it answers:",
+      "pairs": [
+        {
+          "left": "`--syntax-check`",
+          "right": "Can Ansible read it?"
+        },
+        {
+          "left": "`ansible-lint`",
+          "right": "Is it well written?"
+        },
+        {
+          "left": "A second run",
+          "right": "Does it stop changing things?"
+        },
+        {
+          "left": "A smoke test",
+          "right": "Does the server do its job?"
+        }
+      ],
+      "explanation": "Each check finds a different kind of mistake, so passing one says nothing about the others."
+    },
+    {
+      "type": "mcq",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Smoke tests",
+      "assessmentArea": "repo-recall",
+      "source": "10-testing-linting/README.md",
+      "prompt": "What is the difference between `site.yml` and `verify.yml` in Lab 10?",
+      "options": [
+        "`verify.yml` is a backup copy of `site.yml`",
+        "`site.yml` says what to do; `verify.yml` checks what must be true afterwards",
+        "`site.yml` is for app1 and `verify.yml` is for app2",
+        "`verify.yml` checks the syntax of `site.yml`"
+      ],
+      "correct": 1,
+      "explanation": "One describes the work, the other looks at the result: is nginx running, and does the page answer?"
+    },
+    {
+      "type": "tf",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Order of checks",
+      "assessmentArea": "fundamentals",
+      "source": "10-testing-linting/README.md",
+      "prompt": "A CI script should run the syntax check and lint before the checks that need servers.",
+      "correct": true,
+      "explanation": "They take seconds and need no servers, so a simple typo is found before anything is touched."
     }
   ]
 });

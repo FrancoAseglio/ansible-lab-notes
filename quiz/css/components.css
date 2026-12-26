@@ -29,6 +29,7 @@
   font: 0.75rem var(--font-mono); color: var(--accent); white-space: nowrap;
 }
 .tag--type { background: var(--bg); color: var(--muted); }
+.tag--core { background: color-mix(in srgb, var(--teal) 12%, transparent); border-color: color-mix(in srgb, var(--teal) 35%, transparent); color: var(--teal); padding: 0.125rem 0.5rem; }
 .tag--easy { background: var(--tint-green); border-color: var(--line-green); color: var(--green); padding: 0.125rem 0.5rem; }
 .tag--intermediate { background: var(--tint-amber); border-color: var(--line-amber); color: var(--amber); padding: 0.125rem 0.5rem; }
 .tag--advanced { background: var(--tint-red); border-color: var(--line-red); color: var(--red); padding: 0.125rem 0.5rem; }

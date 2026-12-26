@@ -2,217 +2,394 @@
 
 **Work from this directory:** `cd 10-testing-linting`
 
-**Goal:** catch mistakes before they reach a server, in increasing order of cost: syntax check, lint, a run on fresh servers, an idempotence run, and smoke tests on the result.  
-Then put them in one script a CI pipeline can run.
+**Goal:** find mistakes before they reach a server, and put all the checks in one script.
 
 **Starting state:** fresh lab servers.  
 **Ending state:** `app1` and `app2` serving a page from the `webserver` role, and `./ci.sh` passing.
 
-Read `site.yml` and `roles/webserver/`, then `verify.yml` and `ci.sh`.  
-`broken/` holds two playbooks that are wrong on purpose.
+New to Ansible? Do Steps 1 to 6 in order and skip [Going further](#going-further) for now.
 
-## Golden rule
+## The idea in one minute
 
-**Every check answers a different question.** Syntax: "can Ansible read it?" Lint: "is it written well?" A second run: "is it idempotent?" Smoke tests: "does the server do its job?" Passing one says nothing about the others.
+**There are several kinds of mistake, and each needs its own check.**
+
+Think of a letter before you send it:
+
+| Check | For a letter | For a playbook | Tool |
+|---|---|---|---|
+| Syntax | is it a readable sentence? | can Ansible read it? | `--syntax-check` |
+| Lint | is it well written? | does it follow good habits? | `ansible-lint` |
+| Second run | | does it stop changing things? | run it twice |
+| Smoke test | did the reader understand? | does the server do its job? | `verify.yml` |
+
+Passing one check says nothing about the others.  
+You will see a playbook pass one and fail the next.
+
+## The words you will meet
+
+| Word | Plain meaning |
+|---|---|
+| **Lint** | look for bad habits in code, without running it |
+| **Rule** | one habit that lint checks, such as "every play has a name" |
+| **Smoke test** | a quick "is it alive?" check of the real result |
+| `assert` | "this must be true, otherwise fail" |
+| **CI** | a service that runs your checks on every change |
+
+## What is in this folder
+
+| File | What it is |
+|---|---|
+| [`site.yml`](site.yml) | a good playbook, to be tested |
+| [`verify.yml`](verify.yml) | the smoke tests |
+| [`broken/`](broken/) | two bad playbooks, wrong on purpose |
+| [`ci.sh`](ci.sh) | all the checks in one script |
 
 ## Prerequisites
 
     ansible --version            # ansible-core 2.18 or later
-    pipx install ansible-lint    # once; brew install pipx if needed
+    docker version               # Docker must be running
+    pipx install ansible-lint    # once. "brew install pipx" if needed
     ansible-lint --version       # 25.x or later
-    docker ps                    # lb1, app1, app2, db1 running
-
-`ansible-lint` installs its own copy of `ansible-core` in its pipx environment.  
-That is normal.
-
----
-
-## Starting checks
-
-    ansible app -m ping
-    ansible app -a 'test -e /usr/sbin/nginx'      # FAILED / non-zero: not installed
 
 ### Bootstrap
 
     ../lab-env/reset.sh
 
+Then check that all four servers answer:
+
+    ansible all -m ping
+
 ---
 
-## Step 1: The syntax check
+## Step 1: Can Ansible read it?
+
+**The idea:** the cheapest check. It takes a second and does not touch any server.
 
 **Do**
 
-    ansible-playbook --syntax-check site.yml verify.yml
     ansible-playbook --syntax-check broken/syntax.yml
 
-Fix the error it reports, run the check again, and repeat until it prints `playbook: broken/syntax.yml`.
-
 **Expect**
 
-- `site.yml` and `verify.yml`: only `playbook: <name>`.
-- `broken/syntax.yml`, first: `conflicting action statements: ansible.builtin.apt, notfiy`. Fix the typo (`notify`).
-- Then: `conflicting action statements: ansible.builtin.copy, content`. Indent `content` and `dest` under `ansible.builtin.copy:`.
+`conflicting action statements: ansible.builtin.apt, notfiy`.
 
-**Why**
+**How to read it**
 
-`--syntax-check` parses the playbook, roles and includes **without connecting anywhere**, in about a second.  
-It catches YAML errors, unknown task keywords and misplaced arguments.  
-Ansible reads `notfiy` and `content` as a second **action** on the task, hence "conflicting action statements".  
-It reports one error at a time.
+A task can use only one module.  
+Ansible does not know the word `notfiy`, so it thinks it is a second module.  
+It is a typo for `notify`.
+
+Fix it in [`broken/syntax.yml`](broken/syntax.yml), then check again.  
+A second error appears, because Ansible reports one at a time.  
+Look at the indentation of `content` and `dest`.
+
+<details>
+<summary>Show the fix</summary>
+
+They must be **inside** the module, two spaces further right:
+
+```yaml
+    - name: Copy a page
+      ansible.builtin.copy:
+        content: "hello\n"
+        dest: /var/www/html/index.html
+```
+
+</details>
+
+Repeat until it prints only `playbook: broken/syntax.yml`.
 
 ---
 
-## Step 2: Valid is not the same as correct
+## Step 2: Readable is not the same as correct
+
+**The idea:** the syntax is right now.  
+Does it work?
 
 **Do**
 
-Run the now-valid playbook, **twice**:
+One server is enough here:
 
-    ansible-playbook broken/syntax.yml
-    ansible-playbook broken/syntax.yml
+    ansible-playbook broken/syntax.yml --limit app1
+
+It fails: `The requested handler 'Reload nginx' was not found`.  
+Now run exactly the same command again:
+
+    ansible-playbook broken/syntax.yml --limit app1
 
 **Expect**
 
-- First run: `Install nginx` changes, then `ERROR: The requested handler 'Reload nginx' was not found ...`.
-- Second run: **green**. `changed=1` for the page, no error.
+The second time it **succeeds**, although nobody fixed anything.
 
-**Why**
+**What happened**
 
 The task notifies a handler that does not exist.  
-Ansible only looks it up **when the task reports a change**, so the error appears on a fresh server and never again.  
-Neither the syntax check nor `ansible-lint` finds it.  
-Only a run against a **fresh** server does.  
-This is why serious role testing (Molecule, at the end of this session) creates new servers for every test.
+Handlers are called only when a task **changes** something (Session 4):
 
-Fix it: remove the `notify:` line (nothing needs a reload here), and keep the file.
+| Run | Install nginx | Handler | Result |
+|---|---|---|---|
+| first | `changed` | called, but missing | error |
+| second | `ok` | not called | looks fine |
+
+The bug is still there, waiting for the next new server.  
+So **always test on fresh servers too**.
+
+Fix it by removing the `notify:` line.
 
 ---
 
-## Step 3: Lint
+## Step 3: Is it well written?
+
+**The idea:** `ansible-lint` knows the habits that cause trouble later.
 
 **Do**
 
+[`broken/sloppy.yml`](broken/sloppy.yml) works, but look at it with lint:
+
     ansible-lint broken/sloppy.yml
-    ansible-lint
 
 **Expect**
 
-- `broken/sloppy.yml` (which works!): `Failed: 15 failure(s), 1 warning(s)` and `Profile 'production' was required, but 'min' profile passed`. The summary lists `fqcn`, `name`, `no-free-form`, `package-latest`, `risky-file-permissions`, `no-changed-when`, `command-instead-of-shell`, `yaml`, `jinja`.
-- `ansible-lint` alone lints the whole project (minus `broken/`, see `.ansible-lint`): `Passed: 0 failure(s) ... Profile 'production' was required, and it passed.`
+About 15 failures, for a playbook that works.
 
-**Why**
+**How to read one**
 
-Lint checks **how** a playbook is written, against rules that come from experience:
+```text
+package-latest: Package installs should not use latest.
+──────────────  ───────────────────────────────────────
+the rule        what is wrong
+```
 
-| Rule | Problem |
-|---|---|
-| `fqcn` | `apt` could resolve to another collection's module. Write `ansible.builtin.apt` |
-| `no-free-form` | `name=nginx state=latest` is a string Ansible must parse. Use YAML keys |
-| `package-latest` | `latest` upgrades on every run: not repeatable |
-| `risky-file-permissions` | No `mode:` means the server's umask decides |
-| `no-changed-when` | A `command` always reports `changed`, even for a read |
-| `command-instead-of-shell` | `shell` invites quoting bugs and injection when nothing needs it |
-| `name` / `yaml` / `jinja` | Unnamed plays, `yes` instead of `true`, `{{x}}` instead of `{{ x }}` |
+Below it you find the file and the line.  
+The most common rules:
 
-The **profile** (`min` < `basic` < `moderate` < `safety` < `shared` < `production`) sets how strict.  
-`.ansible-lint` makes this project require `production`.
+| Rule | The problem | Write instead |
+|---|---|---|
+| `fqcn` | the module has its short name, `apt` | `ansible.builtin.apt` |
+| `name` | a play or task has no proper name | `name: Install nginx` |
+| `package-latest` | `latest` can change something on every run | `state: present` |
+| `risky-file-permissions` | nobody said who may read the file | `mode: "0644"` |
+| `no-changed-when` | a command that only reads says `changed` | `changed_when: false` |
+
+Now check the good playbook of this lab:
+
+    ansible-lint
+
+It passes with 0 failures.
 
 ---
 
-## Step 4: Let lint fix what it can
+## Step 4: Let lint fix the easy ones
+
+**The idea:** many findings are mechanical, so the tool can repair them.
 
 **Do**
+
+Work on a copy:
 
     cp broken/sloppy.yml broken/tidy.yml
     ansible-lint --fix broken/tidy.yml
     cat broken/tidy.yml
 
-Fix the remaining findings by hand, until `ansible-lint broken/tidy.yml` passes.
-
 **Expect**
 
-- `Modified 1 file.` and `Failed: 4 failure(s)`: about 11 findings were fixed automatically (FQCN, free-form, `true`, task name case, Jinja spacing).
-- The 4 that remain need a decision: `name[play]`, `package-latest`, `risky-file-permissions`, `no-changed-when`.
-- `--fix` also leaves odd formatting (an empty line after `ansible.builtin.apt:`, `update_cache: "yes"` as a string). **Review an autofix like any other diff.**
+Only 4 failures are left.  
+Those need a **decision**, so they are yours: `name[play]`, `package-latest`, `risky-file-permissions` and `no-changed-when`.
 
-**Why**
+Use the table in Step 3 to fix them, until this passes:
 
-The remaining ones are judgment calls: give the play a `name:`, use `state: present`, add `mode: "0644"`, and add `changed_when: false` to the read-only `nginx -v`.
+    ansible-lint broken/tidy.yml
 
-Now look at the last task, `Restart nginx`.  
-It passes every rule, and it restarts nginx **on every run**: lint cannot know that you did not mean it.  
-Step 6 catches that kind of bug.
+<details>
+<summary>Show a version that passes</summary>
 
+```yaml
 ---
+- name: Web page on the app servers
+  hosts: app
+  become: true
+  tasks:
+    - name: Install packages
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+        update_cache: true
 
-## Step 5: Smoke tests: check the result
+    - name: Write the page
+      ansible.builtin.copy:
+        content: "hello from {{ inventory_hostname }}\n"
+        dest: /var/www/html/index.html
+        mode: "0644"
 
-**Do**
+    - name: Check the version
+      ansible.builtin.command: nginx -v
+      register: nginx_version
+      changed_when: false
 
-    ansible-playbook site.yml
-    ansible-playbook verify.yml
-
-Now break the servers in two different ways, and verify again:
-
-    ansible app2 -b -m systemd_service -a 'name=nginx state=stopped'
-    ansible app1 -b -a 'chmod 666 /var/www/html/index.html'
-    ansible-playbook verify.yml
-    ansible-playbook site.yml
-    ansible-playbook verify.yml
-
-**Expect**
-
-- First `verify.yml`: `failed=0` on both.
-- After breaking: `app2`: `nginx is not running or not enabled on app2`; `app1`: `"assertion": "page.stat.mode == '0644'"`.
-- `site.yml` repairs both (`changed=1` each), and `verify.yml` passes again.
-
-**Why**
-
-`site.yml` describes **what to do**.  
-`verify.yml` describes **what must be true**, checked from outside: services from `service_facts`, a file with `stat`, and the page fetched **from `lb1`** (`delegate_to`), the way users reach it.  
-`assert` with a `fail_msg` turns a check into a readable test failure.  
-Smoke tests also catch changes made by hand, outside Ansible ("drift").
-
----
-
-## Step 6: One script for CI
-
-**Do**
-
-    cat ci.sh
-    ./ci.sh
-
-Then add a lint-clean but bad task at the end of `roles/webserver/tasks/main.yml`:
-
-    - name: Restart nginx to be sure
+    - name: Restart nginx
       ansible.builtin.service:
         name: nginx
         state: restarted
+```
 
-Run `./ci.sh` again, then remove the task.
+</details>
+
+Always read what `--fix` changed: it can leave strange formatting.
+
+---
+
+## Step 5: Does the server do its job?
+
+**The idea:** stop looking at the code, and look at the result.
+
+| Playbook | Says |
+|---|---|
+| `site.yml` | what to **do** |
+| `verify.yml` | what must be **true** afterwards |
+
+**Do**
+
+    ansible-playbook site.yml
+    ansible-playbook verify.yml
+
+Everything passes.  
+Now break each server in a different way:
+
+    ansible app2 -b -m systemd_service -a 'name=nginx state=stopped'
+    ansible app1 -b -a 'chmod 666 /var/www/html/index.html'
+
+**Predict first:** what will the tests say?
+
+    ansible-playbook verify.yml
+
+<details>
+<summary>Check your answer</summary>
+
+Both servers fail, each for its own reason:
+
+- app2: `nginx is not running or not enabled on app2`
+- app1: the check `page.stat.mode == '0644'` is false, because anyone can now write to the file
+
+</details>
+
+You already know the repair:
+
+    ansible-playbook site.yml
+    ansible-playbook verify.yml
+
+---
+
+## Step 6: All the checks in one script
+
+**The idea:** nobody remembers to run five checks by hand.
+
+**Do**
+
+    ./ci.sh
 
 **Expect**
 
-- Five stages, ending with `All checks passed.`
-- With the restart task: `lint` still passes, but `4/5 idempotence` shows `changed=1` and `FAIL: the second run changed something; the playbook is not idempotent`. The script stops there (exit code 1).
+Five stages, then `All checks passed.`
 
-**Why**
+```text
+1 syntax       2 lint         3 apply        4 apply again     5 smoke tests
+readable?      well written?  does it run?   changed=0?        does it work?
+└── seconds, no servers ──┘   └────────── need the servers ──────────────┘
+```
 
-The stages are ordered **cheapest first**: syntax and lint need no servers and fail in seconds, before anything is touched.  
-The **idempotence stage** (apply twice, the second must change nothing) catches what lint cannot: restarts on every run, `command` tasks without `changed_when`, templates with timestamps.  
-In GitHub Actions or GitLab CI the same script is a single job step.
+The cheap checks come first, so a typo fails in seconds.
 
-**Molecule** (`pipx install molecule`) is the standard tool that packages this for a role: `create` fresh servers (containers), `converge` (apply), `idempotence`, `verify`, `destroy`.  
-It does what `ci.sh` does, but on throwaway servers, which also catches Step 2's bug every time.
+Now add a bad idea at the end of `roles/webserver/tasks/main.yml`:
+
+```yaml
+- name: Restart nginx to be sure
+  ansible.builtin.service:
+    name: nginx
+    state: restarted
+```
+
+**Predict first:** which stage will catch it?
+
+    ./ci.sh
+
+<details>
+<summary>Check your answer</summary>
+
+Stage 4.  
+The task is written correctly, so syntax and lint are happy.  
+But it restarts nginx on **every** run, so the second run reports `changed=1`, and the script stops.
+
+</details>
+
+Remove the task again.
+
+> **Golden rule:** every check answers a different question. You need more than one.
 
 ---
 
 ## End of Session 10: checkpoint
 
     ./ci.sh                                      # All checks passed.
-    ansible-lint broken/tidy.yml                 # Passed
 
-Session 11 starts from fresh servers.
+You are ready for Session 11 when you can, without looking:
+
+- [ ] name the four kinds of check and the question each one answers
+- [ ] fix an error found by `--syntax-check`
+- [ ] read a finding from `ansible-lint`
+- [ ] explain why running a playbook twice is a test
+- [ ] explain the difference between `site.yml` and `verify.yml`
+
+To put the exercise file back: `git restore broken/syntax.yml`.
+
+[Session 11](../11-security-hardening/) starts from fresh servers.
+
+---
+
+## Going further
+
+Optional on a first pass.  
+The **Core** set of the [quiz](../quiz/) covers only the steps above, so you can take it now; the full quiz asks about these topics too.
+
+### More lint rules
+
+| Rule | The problem |
+|---|---|
+| `no-free-form` | `name=nginx state=latest` is one long text. Write one setting per line |
+| `command-instead-of-shell` | `shell` is used where `command` is enough |
+| `yaml` | `yes` instead of `true`, wrong spacing |
+| `jinja` | `{{x}}` instead of `{{ x }}` |
+
+### How strict lint is: profiles
+
+From relaxed to strict: `min`, `basic`, `moderate`, `safety`, `shared`, `production`.  
+[`.ansible-lint`](.ansible-lint) asks for `production`, and leaves out the `broken/` folder.
+
+### What lint cannot see
+
+The last task of `broken/tidy.yml` restarts nginx on every run, and it passes every rule.  
+Lint reads the text: it cannot know what you meant.  
+Only the second run finds it.
+
+### Inside `verify.yml`
+
+| Module | Looks at |
+|---|---|
+| `service_facts` | which services are running |
+| `stat` | a file: does it exist, who owns it, who may read it |
+| `uri` | a web page. With `delegate_to: lb1`, it is fetched **from** lb1, as users would |
+| `assert` with `fail_msg` | turns a check into a readable error |
+
+### Molecule
+
+**Molecule** is the standard tool for testing roles.  
+It creates new servers, applies the role, applies it again, runs the tests and deletes the servers.  
+It does what `ci.sh` does, but always on fresh servers, so it catches the bug of Step 2 every time.
+
+### Stretch ideas
+
+- Turn `ci.sh` into a GitHub Actions workflow (`ubuntu-latest` has Docker: start `lab-env`, then run the script).
+- `pipx install molecule` and `pipx inject molecule molecule-plugins[docker]`, then `molecule init scenario` in `roles/webserver` and make `molecule test` pass.
+- Add a custom rule: an `.ansible-lint` `warn_list`/`skip_list` entry, and a `# noqa: <rule>` comment on one task. When is each acceptable?
 
 ---
 
@@ -240,18 +417,3 @@ Going straight on to the next lab? Skip this step.
 | `syntax-check` passes but the run fails | Expected: it only reads files. Runtime errors (missing handler, package) need a run |
 | `ci.sh` fails at idempotence on the first try | Look at what changed on the **second** run: that task is the bug |
 | `verify.yml` fails on `delegate_to: lb1` | `lb1` must be in the inventory and reachable: `ansible lb1 -m ping` |
-
-## Done when you can, without looking
-
-- [ ] say what `--syntax-check` can and cannot catch
-- [ ] read an `ansible-lint` report, and explain five of its rules
-- [ ] use `--fix`, and review what it changed
-- [ ] write a smoke test with `service_facts`, `stat`, `uri` and `assert`
-- [ ] explain why an idempotence run catches bugs lint cannot
-- [ ] order CI stages by cost, and describe what Molecule adds
-
-## Stretch ideas
-
-- Turn `ci.sh` into a GitHub Actions workflow (`ubuntu-latest` has Docker: start `lab-env`, then run the script).
-- `pipx install molecule` and `pipx inject molecule molecule-plugins[docker]`, then `molecule init scenario` in `roles/webserver` and make `molecule test` pass.
-- Add a custom rule: an `.ansible-lint` `warn_list`/`skip_list` entry, and a `# noqa: <rule>` comment on one task. When is each acceptable?

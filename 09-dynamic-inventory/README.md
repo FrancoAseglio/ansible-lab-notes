@@ -2,168 +2,203 @@
 
 **Work from this directory:** `cd 09-dynamic-inventory`
 
-**Goal:** stop writing the server list by hand.  
-Ask Docker which servers exist, group them by a label, and let a new server join the load balancer just by being started, the same way cloud inventories read EC2 tags.
+**Goal:** let Ansible find the servers by itself, instead of writing the list by hand.
 
 **Starting state:** fresh lab servers.  
 **Ending state:** `lb1` balancing `app1` and `app2`, with the list of app servers read from Docker on every run.
 
-Read `inventory/docker.yml` first (the plugin configuration), then `inventory/groups.ini` and `site.yml`.
+New to Ansible? Do Steps 1 to 5 in order and skip [Going further](#going-further) for now.
 
-## Golden rule
+## The idea in one minute
 
-**The inventory should describe what exists, not what you remember.** When servers come and go, the list must come from the system that creates them.
+**Instead of keeping a list of servers, Ansible asks the system that creates them.**
+
+| Static inventory (until now) | Dynamic inventory |
+|---|---|
+| you write `inventory.ini` | Ansible asks Docker "what is running?" |
+| a new server: you edit the file | a new server: it appears by itself |
+| a deleted server: you must remember to remove it | a deleted server: it disappears by itself |
+| like a paper address book | like the contacts on your phone, always up to date |
+
+In the cloud, servers come and go every day, so nobody keeps the list by hand.  
+Here you ask Docker. At work you would ask AWS or Azure, in the same way.
+
+**Your playbooks do not change.**  
+They still say `hosts: app`.
+
+## The words you will meet
+
+| Word | Plain meaning |
+|---|---|
+| **Static** | written by hand, and it stays as it is |
+| **Dynamic** | looked up again on every run |
+| **Inventory plugin** | the part of Ansible that asks Docker, AWS and so on |
+| **Label** | a sticker on a container, such as `lab.role=app` |
+
+## How a server gets into a group
+
+Each lab server has a label, set when it is created:
+
+```text
+label on the container       the plugin reads it       group in Ansible
+lab.role = app         ──→   inventory/docker.yml ──→  app
+```
+
+These lines in [`inventory/docker.yml`](inventory/docker.yml) do it:
+
+```yaml
+plugin: community.docker.docker_containers    # ask Docker
+
+filters:
+  - include: "'lab.role' in docker_config.Labels"    # keep containers with this label
+  - exclude: true                                    # and ignore all the others
+
+keyed_groups:
+  - key: docker_config.Labels['lab.role']            # the label's value becomes the group
+```
 
 ## Prerequisites
 
     ansible --version            # ansible-core 2.18 or later
+    docker version               # Docker must be running
     ansible-doc -t inventory community.docker.docker_containers | head -3
-    docker ps                    # lb1, app1, app2, db1 running
 
-The lab servers carry a `lab.role` label (see `../lab-env/compose.yaml`).  
-If `docker inspect lb1 --format '{{index .Config.Labels "lab.role"}}'` prints nothing, your servers are older than this session: run the bootstrap.
-
----
-
-## Starting checks
-
-    docker inspect app1 --format '{{index .Config.Labels "lab.role"}}'   # app
-    ls inventory/                                                      # docker.yml  groups.ini
+The last command checks that the Docker plugin is installed.  
+It comes with the full `ansible` package.
 
 ### Bootstrap
 
     ../lab-env/reset.sh
 
+See the label on one server:
+
+    docker inspect app1 --format '{{index .Config.Labels "lab.role"}}'     # app
+
 ---
 
-## Step 1: Every container is a host
+## Step 1: Ask Docker for everything
+
+**The idea:** start with the simplest possible question, "what is running?".
 
 **Do**
 
-    cat step1-everything.docker.yml
     ansible-inventory -i step1-everything.docker.yml --graph
-    ansible-inventory -i step1-everything.docker.yml --host lb1
-    ansible -i step1-everything.docker.yml lb1,db1 -a 'id -un'
+
+`-i` means "use this inventory just for this command".
 
 **Expect**
 
-- `@ungrouped` lists `lb1`, `app1`, `app2`, `db1` **and every other container on your machine** (a kind cluster, a leftover from another lab, ...).
-- `--host lb1` shows `ansible_connection: community.docker.docker` and `ansible_host: lb1`. No port, no key, no IP.
-- `id -un` answers `ansible` on both.
+The four lab servers, and **every other container running on your computer**, all under `@ungrouped`.
 
-**Why**
+**What happened**
 
-- An **inventory plugin** builds the inventory by calling an API (here Docker's, in the cloud AWS's or Azure's) every time Ansible starts. The plugin config is a YAML file whose name the plugin recognises (`*docker.yml`).
-- `connection_type: docker-cli` connects with `docker exec` instead of SSH. Handy for containers without an SSH server, but it only works where your Docker CLI works. The rest of this lab uses SSH, like real servers.
-- Two problems are visible already: hosts that are **not yours**, and **no groups**. Steps 2 and 3 fix them.
+Nobody wrote those names: they came from Docker.  
+But there are two problems: some servers are not yours, and there are no groups.
 
 ---
 
-## Step 2: Only the lab servers, reached over SSH
+## Step 2: Ask a better question
+
+**The idea:** filter the list, and sort it with the labels.
 
 **Do**
 
     ansible-inventory --graph
-    ansible-inventory --host app1 | grep -E '"ansible_|"lab_'
-    ansible-inventory --host app1 | grep -c '"docker_'
     ansible all -m ping
 
 **Expect**
 
-- Only the four lab servers, grouped `lb`, `app`, `db`, and `backend` above `app` and `db`.
-- `app1` has `ansible_ssh_host: 127.0.0.1`, `ansible_ssh_port: "2202"`, `lab_image: ansible-lab-node:24.04` and a `lab_ip` like `172.19.0.4`.
-- More than 20 `docker_*` variables (the full `docker inspect` data).
-- Four `SUCCESS`.
+- Only the four lab servers, in the groups `lb`, `app` and `db`.
+- Four times `pong`.
 
-**Why**
+**What happened**
 
-Read `inventory/docker.yml` from top to bottom:
+Without `-i`, Ansible uses the whole [`inventory/`](inventory/) folder, because `ansible.cfg` says so.  
+It merges the two files in it:
 
-- `connection_type: ssh` with `default_ip` and `private_ssh_port` makes the plugin look up **which host port Docker mapped to port 22**, so nothing in the inventory is hard-coded.
-- `verbose_output: true` keeps the full `docker inspect` data as `docker_*` host vars, which the next three sections can use.
-- `filters` keeps only containers with a `lab.role` label. The first matching rule wins, and the last rule (`exclude: true`) drops the rest.
-- `keyed_groups` makes one group **per value** of an expression (label `app` → group `app`). `groups` makes a group from a **condition** (`web`: `lb` or `app`). `compose` creates new host vars from expressions.
-
-These four options (`filters`, `keyed_groups`, `groups`, `compose`) are shared by almost every inventory plugin.  
-In AWS it would be `key: tags.Role` instead of a Docker label; the rest is the same.
-
-`ansible.cfg` points `inventory` at the **folder**: `docker.yml` (dynamic) and `groups.ini` (static parent groups) are merged into one inventory.
+| File | Kind | Gives |
+|---|---|---|
+| `docker.yml` | dynamic | the servers and their groups |
+| `groups.ini` | static | the parent group `backend` |
 
 ---
 
-## Step 3: Configure from the dynamic groups
+## Step 3: Use it like any inventory
+
+**The idea:** the playbook does not know or care where the list came from.
 
 **Do**
 
-    ansible-inventory --graph web
+Open [`site.yml`](site.yml): it is the load balancer from Session 4, with the usual `hosts: app` and `hosts: lb`.
+
     ansible-playbook site.yml
     for i in 1 2 3 4; do curl -s localhost:8080; done
-    ansible lb1 -b -a 'grep "server app" /etc/nginx/nginx.conf'
 
 **Expect**
 
-- `@web` holds `lb1`, `app1`, `app2`.
-- The play runs on `app1` and `app2`, then `lb1`. `failed=0`.
-- The answers alternate: `app1 (172.19.0.x)`, `app2 (172.19.0.y)`.
-- `nginx.conf` has one `server appN:80;` line per app server.
-
-**Why**
-
-`site.yml` does not know where the servers came from.  
-It uses `hosts: app` and `groups['app']` like every other session.  
-The template loops over the group, so **the upstream list is as current as the inventory**.  
-And `lab_ip`, a variable created by `compose`, is used like any other host var.
+app1 and app2 take turns answering.
 
 ---
 
-## Step 4: A new server joins by being started
+## Step 4: Add a server without telling Ansible
+
+**The idea:** this is what dynamic inventory is for.
 
 **Do**
 
-Start a fifth server with the same image and the `app` label:
+Start a third app server.  
+The line that matters is the **label**; the rest makes the container behave like a real server:
 
     docker run -d --name app3 --hostname app3 --network ansible-lab \
       --privileged --cgroupns host -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
       --tmpfs /run --tmpfs /run/lock -p 2205:22 \
       --label lab.role=app ansible-lab-node:24.04
+
+**Predict first:** you did not edit any file.  
+Does Ansible know about app3?
+
     ansible-inventory --graph app
-    ansible app3 -m ping
+
+<details>
+<summary>Check your answer</summary>
+
+Yes: `app1`, `app2` and `app3`.  
+The label `lab.role=app` put it in the group.
+
+</details>
+
+Run the same playbook:
+
     ansible-playbook site.yml --diff
     for i in 1 2 3 4 5 6; do curl -s localhost:8080; done
 
 **Expect**
 
-- `@app` now lists `app1`, `app2`, `app3`. Nobody edited an inventory file.
-- The play installs nginx on `app3` only (`changed` there, `ok` on the others), and the diff on `lb1` adds `+        server app3:80;`.
-- `app3 (172.19.0.z)` appears among the answers.
+- nginx is installed on app3 only: the others already have it.
+- `--diff` shows one new line on lb1: `+        server app3:80;`.
+- app3 answers visitors too.
 
-**Why**
-
-This is the whole point of dynamic inventory: the system that **creates** servers (Docker here, an autoscaling group in the cloud) is the source of truth, and one run of the same playbook brings the newcomer in line **and** tells the load balancer about it.
+If app3 is `unreachable`, it is still starting: wait a few seconds and run it again.
 
 ---
 
-## Step 5: A server leaves
+## Step 5: Remove a server
 
 **Do**
 
     docker rm -f app3
     ansible-inventory --graph app
     ansible-playbook site.yml --diff
-    for i in 1 2 3 4; do curl -s localhost:8080; done
 
 **Expect**
 
-- `app3` is gone from the inventory: no `unreachable` error, it is simply not there.
-- The diff on `lb1` removes `-        server app3:80;`, then the reload.
-- Only `app1` and `app2` answer.
+app3 is gone from the list, and the load balancer stops using it.  
+With a handwritten list, you would get an `unreachable` error until somebody removed the line.
 
-**Why**
+**Be careful:** a server that stopped **by accident** disappears just as quietly.  
+Ansible does not warn you, because it no longer knows that the server should be there.
 
-With a static inventory, a deleted server stays listed until someone removes it, and every run reports it `unreachable`.  
-Here the inventory shrinks by itself.  
-The flip side: a server that is **stopped by mistake** also vanishes, silently.  
-If that matters, check the group size in a play (`assert: that: groups['app'] | length >= 2`).
+> **Golden rule:** the inventory should describe what exists, not what you remember.
 
 ---
 
@@ -173,7 +208,66 @@ If that matters, check the group size in a play (`assert: that: groups['app'] | 
     ansible-playbook site.yml            # changed=0
     docker ps --filter name=app3         # nothing
 
-Session 10 starts from fresh servers.
+You are ready for Session 10 when you can, without looking:
+
+- [ ] explain static and dynamic inventory in one sentence each
+- [ ] say how a label becomes a group
+- [ ] explain why the playbook did not change when app3 arrived
+- [ ] name one risk of a list that updates itself
+
+[Session 10](../10-testing-linting/) starts from fresh servers.
+
+---
+
+## Going further
+
+Optional on a first pass.  
+The **Core** set of the [quiz](../quiz/) covers only the steps above, so you can take it now; the full quiz asks about these topics too.
+
+### The four options to know
+
+Almost every inventory plugin has them:
+
+| Option | What it does | In `docker.yml` |
+|---|---|---|
+| `filters` | keeps or drops servers | only those with a `lab.role` label |
+| `keyed_groups` | one group per **value** | `lb`, `app`, `db` |
+| `groups` | one group from a **condition** | `web`: is it `lb` or `app`? |
+| `compose` | creates new variables | `lab_ip`, `lab_image` |
+
+In `filters`, the first rule that matches wins, and the last one drops everything else.  
+For AWS you would write `key: tags.Role`, and the idea is the same.
+
+### What Ansible knows about each server
+
+    ansible-inventory --host app1 | grep -E '"ansible_|"lab_'
+
+The SSH port was found by asking Docker which port leads to port 22 of the container.  
+`verbose_output: true` also keeps everything Docker knows, in variables that start with `docker_`.
+
+### Connecting without SSH
+
+`step1-everything.docker.yml` uses `connection_type: docker-cli`, which means `docker exec` instead of SSH:
+
+    ansible -i step1-everything.docker.yml lb1,db1 -a 'id -un'
+
+It is handy for containers without SSH, but it works only where your `docker` command works.
+
+### Noticing a missing server
+
+A task can stop the run if there are fewer servers than you expect:
+
+```yaml
+- name: At least two app servers must exist
+  ansible.builtin.assert:
+    that: groups['app'] | length >= 2
+```
+
+### Stretch ideas
+
+- Turn on the inventory cache (`cache: true`, `cache_plugin: ansible.builtin.jsonfile`, `cache_connection: .inventory-cache`) and see what goes stale when `app3` starts.
+- Write the same inventory for AWS on paper: `plugin: amazon.aws.aws_ec2`, `filters: tag:Project: lab`, `keyed_groups: key: tags.Role`, `hostnames: [private-ip-address]`.
+- Add a `lab.env` label (`dev`/`prod`) and a second `keyed_groups` entry with `prefix: env`, then run the playbook with `--limit env_dev`.
 
 ---
 
@@ -200,18 +294,3 @@ Going straight on to the next lab? Skip this step.
 | `A worker was found in a dead state` with `connection_type: docker-api` | A known crash with some macOS + Python versions. Use `docker-cli` or `ssh` |
 | `app3` unreachable right after `docker run` | Its SSH server is still starting: wait a few seconds |
 | A group from `keyed_groups` is named `_app` | Set `prefix: ""` and `separator: ""` (or `leading_separator: false`) |
-
-## Done when you can, without looking
-
-- [ ] explain what an inventory plugin does, and when it runs
-- [ ] filter hosts and build groups with `filters`, `keyed_groups` and `groups`
-- [ ] create host vars from plugin data with `compose`
-- [ ] combine a dynamic source and a static file in one inventory folder
-- [ ] show a new server joining the load balancer without an inventory edit
-- [ ] name the risk of an inventory that silently drops stopped servers
-
-## Stretch ideas
-
-- Turn on the inventory cache (`cache: true`, `cache_plugin: ansible.builtin.jsonfile`, `cache_connection: .inventory-cache`) and see what goes stale when `app3` starts.
-- Write the same inventory for AWS on paper: `plugin: amazon.aws.aws_ec2`, `filters: tag:Project: lab`, `keyed_groups: key: tags.Role`, `hostnames: [private-ip-address]`.
-- Add a `lab.env` label (`dev`/`prod`) and a second `keyed_groups` entry with `prefix: env`, then run the playbook with `--limit env_dev`.

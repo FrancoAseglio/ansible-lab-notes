@@ -1,4 +1,4 @@
-# Step 5: the same servers, found by their Docker labels instead of the
+# Going further: the same servers, found by their Docker labels instead of the
 # file Terraform writes (the Session 9 approach). Try it with:
 #   ansible-inventory -i alt/tf.docker.yml --graph
 plugin: community.docker.docker_containers

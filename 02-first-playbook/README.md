@@ -2,173 +2,313 @@
 
 **Work from this directory:** `cd 02-first-playbook`
 
-**Goal:** turn Session 1's one-off commands into a **playbook**: a file you can review, version and run again.  
-Read the output (task by task, then the **recap**), prove idempotence, and run only part of a playbook with `--limit`, `--tags` and `--start-at-task`.
+**Goal:** save Session 1's commands in a file, run it, and understand what Ansible prints.
 
 **Starting state:** fresh lab servers (`../lab-env/reset.sh`).  
 **Ending state:** nginx on `lb1` serving the lab page on `localhost:8080`; user `deploy` and `/opt/items` on both app servers.
 
-Read `site.yml`.  
-It has two plays, and every task is commented.
+New to Ansible? Do Steps 1 to 6 in order and skip [Going further](#going-further) for now.
 
-## Golden rule
+## The idea in one minute
 
-Before running a playbook on hosts you care about, run it with **`--check --diff`** and read what it would change.  
-Know its limits (Step 2).
+**A playbook is a file with the commands you would otherwise type one by one.**
+
+It is like a recipe: you write the steps once, and anyone can follow them again with the same result.
+
+| Session 1 | Session 2 |
+|---|---|
+| you type each command | the commands are saved in a file |
+| you must remember the order | the file keeps the order |
+| `ansible ...` | `ansible-playbook site.yml` |
+
+The modules, the groups and `become` are the same as before.  
+Only the way you write them is new.
+
+## The same task, written two ways
+
+In Session 1 you would type:
+
+```bash
+ansible lb -b -m apt -a 'name=nginx state=present update_cache=true'
+```
+
+In a playbook, the same thing is:
+
+```yaml
+- name: Web server on the load balancer
+  hosts: lb
+  become: true
+  tasks:
+    - name: Install nginx
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+        update_cache: true
+```
+
+| Command line | Playbook | Question |
+|---|---|---|
+| `lb` | `hosts: lb` | where? |
+| `-b` | `become: true` | as who? |
+| `-m apt` | `ansible.builtin.apt:` | which tool? |
+| `-a 'name=nginx ...'` | the lines under it | with which details? |
+| | `name: Install nginx` | a label, for you to read |
+
+`ansible.builtin.apt` is simply the full name of `apt`.
+
+## The words you will meet
+
+| Word | Plain meaning |
+|---|---|
+| **Task** | one job: one module with its details |
+| **Play** | a list of tasks for one group of servers |
+| **Playbook** | a file with one or more plays |
+| **Recap** | the summary at the end of a run |
+
+```text
+site.yml                                   the playbook
+├── Web server on the load balancer        play 1, runs on lb
+│   ├── Install nginx                      task
+│   ├── Deploy the home page               task
+│   └── Make sure nginx is running...      task
+└── Base setup for the app servers         play 2, runs on app
+    ├── Create the deploy user             task
+    └── Create the application directory   task
+```
+
+**Spaces matter in YAML.**  
+Indentation says what belongs to what: a task sits inside `tasks:`, and its details sit inside the module.  
+Use spaces, never tabs.
 
 ## Prerequisites
 
     ansible --version            # ansible-core 2.18 or later
-    docker ps                    # lb1, app1, app2, db1 running
-
----
-
-## Starting checks
-
-    ansible all -m ping                       # 4 x pong
-    curl -s -o /dev/null -w '%{http_code}\n' localhost:8080     # 000: nothing serves yet
+    docker version               # Docker must be running
 
 ### Bootstrap
 
     ../lab-env/reset.sh
 
+Then check that all four servers answer:
+
+    ansible all -m ping
+
 ---
 
-## Step 1: Read the playbook before running it
+## Step 1: Read the playbook
+
+**The idea:** know what a playbook will do before you run it.
 
 **Do**
 
-    ansible-playbook site.yml --syntax-check
+Open [`site.yml`](site.yml) and find the two plays.  
+For each one, answer: which servers? which tasks?
+
+Then compare with what Ansible understood:
+
     ansible-playbook site.yml --list-hosts
     ansible-playbook site.yml --list-tasks
 
 **Expect**
 
-- `--syntax-check` prints only `playbook: site.yml`. No errors.
-- `--list-hosts` shows play #1 → `lb1`, and play #2 → `app1`, `app2`.
-- `--list-tasks` shows each play with its tasks and their **tags**: `Install nginx  TAGS: [packages]`, `Deploy the home page  TAGS: [content]`.
+- Play 1 runs on `lb1` and has 3 tasks.
+- Play 2 runs on `app1` and `app2` and has 2 tasks.
 
-**Why**
+Neither command changes anything.
 
-A playbook is YAML: a list of **plays**.  
-A play says *which hosts* (`hosts:`), *how* (`become: true`), and *what* (`tasks:`).  
-Each task has a `name` (what you will read in the output) and calls **one module** with its arguments, the same modules as `ansible -m`.
+In plain words, the playbook says:
 
-Modules are written with their **fully qualified name**, `ansible.builtin.apt`, rather than just `apt`.  
-This makes clear which collection a module comes from (Session 6).
-
----
-
-## Step 2: Check mode on a fresh server
-
-**Do**
-
-    ansible-playbook site.yml --check
-
-**Expect**
-
-- `TASK [Gathering Facts]` → `ok`, then `TASK [Install nginx]` → `fatal: [lb1]: FAILED! => ... "msg": "No package matching 'nginx' is available"`.
-- The second play **never runs**: the recap lists only `lb1` with `failed=1`.
-
-**Why**
-
-Check mode asks each module what it **would** do.  
-On a fresh server the apt package list is empty, and `update_cache: true` is not actually run in check mode, so the module looks in an empty list and fails.  
-Check mode cannot predict steps that depend on earlier steps **really** happening.  
-Treat its output as a good preview, not a guarantee.
-
-The second play never started because **every** host of the first play failed.  
-When no hosts are left, Ansible stops the whole run.
+| Task | Module | "Make sure that..." |
+|---|---|---|
+| Install nginx | `apt` | the nginx package is installed |
+| Deploy the home page | `copy` | this file from my computer is on the server |
+| Make sure nginx is running | `service` | nginx is started, now and after a reboot |
+| Create the deploy user | `user` | a user called `deploy` exists |
+| Create the application directory | `file` | the folder `/opt/items` exists and belongs to `deploy` |
 
 ---
 
-## Step 3: Run it, then run it again
+## Step 2: Run it
+
+**The idea:** one command, three servers configured.
 
 **Do**
 
     ansible-playbook site.yml
+
+**Expect**
+
+One block per task, then the recap:
+
+```text
+TASK [Install nginx] ***************************
+changed: [lb1]
+...
+PLAY RECAP *************************************
+app1 : ok=3  changed=2  unreachable=0  failed=0 ...
+app2 : ok=3  changed=2  unreachable=0  failed=0 ...
+lb1  : ok=4  changed=3  unreachable=0  failed=0 ...
+```
+
+See the page nginx is now serving:
+
     curl -s localhost:8080
-    ansible-playbook site.yml
-    ansible-playbook site.yml --check --diff
 
-**Expect**
+It contains `<h1>Deployed by Ansible</h1>`.  
+You can also open <http://localhost:8080> in your browser.
 
-- First run: `TASK [Gathering Facts]`, then one line per task and host, `changed: [lb1]`, `changed: [app1]`... ending with the **PLAY RECAP**: `lb1 : ok=4 changed=3`, `app1 : ok=3 changed=2`, `app2 : ok=3 changed=2`.
-- `curl` returns the page with `<h1>Deployed by Ansible</h1>`.
-- Second run: the same tasks, all `ok`, and **`changed=0`** for every host.
-- Check mode now works and also reports `changed=0`.
+**How to read the recap**
 
-**Why**
+| Word | Meaning |
+|---|---|
+| `ok` | tasks that worked, **including** the changed ones |
+| `changed` | tasks that had to modify something |
+| `failed` | tasks that went wrong |
+| `unreachable` | Ansible could not log in |
 
-Read the **recap** first: `ok` = tasks that ran fine (changed or not), `changed` = tasks that modified something, plus `failed`, `unreachable`, `skipped`.  
-On a correct, idempotent playbook, a second run is `changed=0`.  
-A playbook that always reports changes hides the changes that matter.
-
-**Gathering Facts** runs the `setup` module (Session 1) at the start of every play, so tasks can use facts (Session 3).
+**Why does lb1 say `ok=4` when its play has 3 tasks?**  
+Ansible adds one at the start of each play: **Gathering Facts**, where it collects information about the server.  
+So 1 + 3 = 4 for lb1, and 1 + 2 = 3 for each app server.
 
 ---
 
-## Step 4: Drift, and running only part of a playbook
+## Step 3: Run it again
+
+**Predict first:** everything is already in place.  
+What will `changed` be for each server?
+
+    ansible-playbook site.yml
+
+<details>
+<summary>Check your answer</summary>
+
+`changed=0` everywhere.  
+Ansible checked every task, found it already true, and touched nothing.
+
+</details>
+
+This is Session 1's **idempotence** again, now for a whole file.  
+It is also a good test: if a second run still reports changes, look at which task and ask why.
+
+---
+
+## Step 4: Repair a server someone changed
+
+**The idea:** people edit servers by hand and forget to tell anyone.  
+This is called **drift**, and running the playbook again fixes it.
 
 **Do**
 
-Change the page behind Ansible's back, then fix only that:
+Pretend to be that person, and overwrite the page:
 
     ansible lb1 -b -m shell -a 'echo hacked > /var/www/html/index.html'
     curl -s localhost:8080
-    ansible-playbook site.yml --tags content --diff
-    curl -s localhost:8080 | grep h1
 
-Then target hosts and tasks:
+It prints `hacked`.
 
-    ansible-playbook site.yml --limit app1
-    ansible-playbook site.yml --start-at-task "Create the application directory"
+**Predict first:** how many tasks will say `changed` if you run the playbook now?
 
-**Expect**
+    ansible-playbook site.yml --diff
+    curl -s localhost:8080
 
-- `curl` prints `hacked`. The tagged run executes only `Deploy the home page`, shows a diff (`-hacked`, `+<!DOCTYPE html>...`) and `changed: [lb1]`. The page is back.
-- `--limit app1`: play #1 says `skipping: no hosts matched`, and play #2 runs only on `app1`.
-- `--start-at-task`: only `Gathering Facts` and `Create the application directory` run.
+<details>
+<summary>Check your answer</summary>
 
-**Why**
+Only one: `Deploy the home page`.  
+`--diff` shows the line removed (`-hacked`) and the lines put back.  
+nginx was still installed and running, so those tasks stay `ok`.
 
-Running the playbook again **is** the fix for drift: it puts every managed file and setting back as declared.  
-Unlike Terraform, Ansible keeps **no state**.  
-Each run reads the servers as they are now, and only the tasks in the playbook matter.  
-Delete a task, and Ansible simply stops caring about that thing.  
-It does not remove it.
+</details>
 
-| Option | Limits by |
-|---|---|
-| `--limit <pattern>` | hosts (any Session 1 pattern) |
-| `--tags` / `--skip-tags` | tasks with those tags |
-| `--start-at-task "<name>"` | skips everything before that task |
+**What happened**
+
+Ansible compared the file on the server with the one in [`files/index.html`](files/index.html), saw a difference, and copied it again.
+
+It repairs only what the playbook mentions.  
+If you delete a task from the playbook, Ansible does **not** undo what that task did: it just stops looking after it.
 
 ---
 
-## Step 5: When one host fails
+## Step 5: Add your own task
+
+**The idea:** you learn playbooks by writing them.
 
 **Do**
 
-Put a **file** where the directory should be on `app2` only, then run:
+Make sure `tree` is installed on the app servers.  
+In Session 1 it was:
 
-    ansible app2 -b -m file -a 'path=/opt/items state=absent'
-    ansible app2 -b -m shell -a 'echo x > /opt/items'
-    ansible-playbook site.yml --limit app
-    ansible app2 -b -m file -a 'path=/opt/items state=absent'
-    ansible-playbook site.yml --limit app
+    ansible app -b -m apt -a 'name=tree state=present update_cache=true'
+
+Turn that into a task at the end of the **second** play in `site.yml`.  
+Line up its `- name:` with the other tasks in that play.
+
+<details>
+<summary>Show the task</summary>
+
+```yaml
+    - name: Install tree
+      ansible.builtin.apt:
+        name: tree
+        state: present
+        update_cache: true
+```
+
+There is no `hosts` or `become` here: the play already says both.
+
+</details>
+
+Check your indentation, then run it **twice**:
+
+    ansible-playbook site.yml --syntax-check
+    ansible-playbook site.yml
+    ansible-playbook site.yml
 
 **Expect**
 
-- `fatal: [app2]: FAILED! => ... "msg": "/opt/items already exists as a file"`.
-- The recap: `app1 : ok=3 changed=0 failed=0` but `app2 : ok=2 failed=1`. `app1` finished. `app2` stopped at the failing task.
-- After removing the file, the next run fixes `app2` (`changed=1`).
+- `--syntax-check` prints `playbook: site.yml` and no error.
+- First run: only `Install tree` is `changed`, on app1 and app2.
+- Second run: `changed=0`.
 
-**Why**
+You can keep your task, or go back to the original file with `git restore site.yml`.
 
-A failed task removes **that host** from the rest of the run.  
-The others go on.  
-The recap tells you exactly who is in which state, and since the playbook is idempotent, the fix is to correct the cause and **run it again**.
+---
+
+## Step 6: When one server fails
+
+**The idea:** errors are normal.  
+What matters is knowing which server has the problem, and why.
+
+**Do**
+
+Create a problem on app2 only: a **file** where the playbook wants a **folder**.
+
+    ansible app2 -b -m file -a 'path=/opt/items state=absent'
+    ansible app2 -b -m shell -a 'echo x > /opt/items'
+    ansible-playbook site.yml
+
+**Expect**
+
+- `app2` stops with `"/opt/items already exists as a file"` and `failed=1`.
+- `app1` finishes normally with `failed=0`.
+
+**How to read an error**
+
+```text
+fatal: [app2]: FAILED! => {... "msg": "/opt/items already exists as a file" ...}
+        ────                    ───────────────────────────────────────────
+        which server            what went wrong
+```
+
+The `TASK [...]` line just above tells you which task it was.
+
+Remove the cause and run the playbook again:
+
+    ansible app2 -b -m file -a 'path=/opt/items state=absent'
+    ansible-playbook site.yml
+
+`app2` is repaired.  
+You did not need to undo anything or start over: fix the cause, then run it again.
 
 ---
 
@@ -177,7 +317,76 @@ The recap tells you exactly who is in which state, and since the playbook is ide
     ansible-playbook site.yml            # changed=0 everywhere
     curl -s localhost:8080 | grep h1     # Deployed by Ansible
 
-Session 3 (`../03-variables-facts/`) starts from fresh servers.
+You are ready for Session 3 when you can, without looking:
+
+- [ ] turn an ad-hoc command into a task
+- [ ] point at a play, a task and a module in `site.yml`
+- [ ] read the recap, and explain why the second run says `changed=0`
+- [ ] explain what drift is and how to fix it
+- [ ] find which server and which task failed
+
+[Session 3](../03-variables-facts/) starts from fresh servers.  
+It adds variables, so app1 and app2 can have different values.
+
+---
+
+## Going further
+
+Optional on a first pass.  
+The **Core** set of the [quiz](../quiz/) covers only the steps above, so you can take it now; the full quiz asks about these topics too.
+
+### Running only part of a playbook
+
+| Option | Runs only |
+|---|---|
+| `--limit app1` | on these servers |
+| `--tags content` | the tasks with this tag |
+| `--skip-tags content` | the tasks without this tag |
+| `--start-at-task "<name>"` | from this task onwards |
+
+A **tag** is a label on a task: look for `tags:` in `site.yml`.
+
+    ansible-playbook site.yml --limit app1
+    ansible-playbook site.yml --tags content --diff
+    ansible-playbook site.yml --start-at-task "Create the application directory"
+
+With `--limit app1`, play 1 says `skipping: no hosts matched`, because lb1 is left out.
+
+### Previewing a playbook, and why it can fail
+
+`--check --diff` works here too, and it is a good habit on servers you care about:
+
+    ansible-playbook site.yml --check --diff
+
+But try it on **fresh** servers:
+
+    ../lab-env/reset.sh
+    ansible-playbook site.yml --check
+
+It fails with `No package matching 'nginx' is available`.  
+A fresh server has no package list, and check mode does not really download one, so Ansible cannot find nginx.  
+A preview cannot see the effect of steps that have not happened.  
+Treat it as a good hint, not a guarantee.
+
+The second play never starts.  
+Every server in play 1 failed (there is only lb1), and when **all** the servers of a play fail, Ansible stops the whole run.
+
+Finish with a real run to get back to this lab's ending state:
+
+    ansible-playbook site.yml
+
+### Ansible keeps no state
+
+Terraform remembers what it created in a state file.  
+Ansible does not: each run looks at the servers as they are now.  
+That is why deleting a task does not remove anything.  
+To remove something, say so with `state: absent`.
+
+### Stretch ideas
+
+- Add a third play for `db` that installs `htop` and sets the timezone with `community.general.timezone`.
+- Add a task that removes the default nginx page `/var/www/html/index.nginx-debian.html` (`state: absent`). Run it twice.
+- Run with `-v`, then `-vvv`, and find the SSH command Ansible uses.
 
 ---
 
@@ -198,24 +407,17 @@ Going straight on to the next lab? Skip this step.
 
 | Symptom | Check |
 |---|---|
-| `ERROR! ... could not find expected ':'` / `mapping values are not allowed` | YAML indentation. Run `--syntax-check`, and count spaces |
+| `could not find expected ':'` / `mapping values are not allowed` | YAML indentation. Run `--syntax-check`, and count spaces |
 | `couldn't resolve module/action` | Typo in the module name. `ansible-doc -l \| grep <word>` |
-| `No package matching 'nginx'` in check mode | Expected on a fresh server (Step 2). Run once for real |
-| `Could not find or access 'files/index.html'` | Run from the lab folder. `src:` is relative to the playbook |
-| `curl localhost:8080` refused | Did play #1 finish on lb1? `ansible lb1 -b -a 'systemctl status nginx'` |
+| `No package matching 'nginx'` in check mode | Expected on a fresh server. Run once for real |
+| `Could not find or access 'files/index.html'` | `src:` is relative to the playbook. Check that the file is still in `files/` |
+| `curl localhost:8080` refused | Did play 1 finish on lb1? `ansible lb1 -b -a 'systemctl status nginx'` |
 | Every run reports `changed` | Look for `command` / `shell` tasks, or files rewritten on every run |
 
-## Done when you can, without looking
+## Handy commands
 
-- [ ] name the parts of a playbook: play, hosts, become, tasks, module, arguments
-- [ ] read a run and its PLAY RECAP
-- [ ] explain why the second run should be `changed=0`
-- [ ] say what check mode can and cannot predict
-- [ ] run part of a playbook by host, by tag, and from a task
-- [ ] explain how Ansible handles drift without any state
-
-## Stretch ideas
-
-- Add a third play for `db` that installs `htop` and sets the timezone with `community.general.timezone`.
-- Add a task that removes the default nginx page `index.nginx-debian.html` (`state: absent`). Run it twice.
-- Run with `-v`, then `-vvv`, and find the SSH command Ansible uses.
+    ansible-playbook site.yml                    run it
+    ansible-playbook site.yml --syntax-check     is the YAML valid?
+    ansible-playbook site.yml --list-tasks       what would it do?
+    ansible-playbook site.yml --list-hosts       on which servers?
+    ansible-playbook site.yml --check --diff     preview the changes

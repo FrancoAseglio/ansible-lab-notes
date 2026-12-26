@@ -92,6 +92,7 @@ window.Quiz.questionData.push({
     {
       "type": "mcq",
       "difficulty": "Advanced",
+      "core": true,
       "category": "Rolling update",
       "assessmentArea": "repo-recall",
       "source": "07-app-deployment/README.md",
@@ -114,6 +115,68 @@ window.Quiz.questionData.push({
       "prompt": "Lab 7 keeps `items_app_release` in `group_vars/all.yml` rather than passing it with `-e`, so that `site.yml` and `deploy.yml` always agree on which release should run.",
       "correct": true,
       "explanation": "A release passed with `-e` would be silently rolled back by the next run without it. It is in `all` (not `app`) because the backup play on db1 uses it too."
+    },
+    {
+      "type": "mcq",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Rolling update",
+      "assessmentArea": "fundamentals",
+      "source": "07-app-deployment/README.md",
+      "prompt": "What does `serial: 1` do in `deploy.yml`?",
+      "options": [
+        "Runs only the first task",
+        "Finishes one server before starting the next",
+        "Runs the playbook only once a day",
+        "Deploys only release 1"
+      ],
+      "correct": 1,
+      "explanation": "While one app server is being updated, the other keeps answering visitors."
+    },
+    {
+      "type": "mcq",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "delegate_to",
+      "assessmentArea": "artifact-application",
+      "source": "07-app-deployment/README.md",
+      "prompt": "During the update of `app1`, a task has `delegate_to: lb1` (written with `groups['lb']`). Why?",
+      "options": [
+        "`lb1` is updated at the same time",
+        "`app1` has no internet access",
+        "It copies the app to `lb1`",
+        "The task is about `app1`, but the file it edits is on `lb1`"
+      ],
+      "correct": 3,
+      "explanation": "Taking app1 out of the load balancer means editing the nginx configuration on lb1. The output shows it as `app1 -> lb1`."
+    },
+    {
+      "type": "match",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Two playbooks and their parts",
+      "assessmentArea": "repo-recall",
+      "source": "07-app-deployment/README.md",
+      "prompt": "Match each part of Lab 7 with its job:",
+      "pairs": [
+        {
+          "left": "`site.yml`",
+          "right": "Builds or repairs everything"
+        },
+        {
+          "left": "`deploy.yml`",
+          "right": "Releases a new version, one server at a time"
+        },
+        {
+          "left": "The health check",
+          "right": "Asks the app for an answer, to see if it really works"
+        },
+        {
+          "left": "The load balancer",
+          "right": "Shares the visitors between the app servers"
+        }
+      ],
+      "explanation": "If the health check fails, the update stops, so a broken release never reaches the second server."
     }
   ]
 });

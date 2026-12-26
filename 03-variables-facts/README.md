@@ -2,180 +2,339 @@
 
 **Work from this directory:** `cd 03-variables-facts`
 
-**Goal:** give each host the right values without repeating yourself, using `group_vars`, `host_vars`, play variables and extra variables, and know which one wins.  
-Then use **facts** (what Ansible discovers about each host), **registered** results, and values from **other** hosts.
+**Goal:** use one playbook for servers that need different values, and let Ansible discover the values you do not want to type.
 
 **Starting state:** fresh lab servers.  
 **Ending state:** `/etc/items/app.env` and a custom fact on both app servers.
 
-Read `group_vars/all.yml`, `group_vars/app.yml`, `host_vars/app2.yml`, then the three playbooks: `vars.yml`, `facts.yml`, `config.yml`.
+New to Ansible? Do Steps 1 to 5 in order and skip [Going further](#going-further) for now.
 
-## Golden rule
+## The idea in one minute
 
-When a value surprises you, **ask Ansible where it comes from** before changing anything:
+**A variable is a blank in the playbook. Each server fills it with its own value.**
 
-    ansible-inventory --host <host>
+app1 must use port 3100, and app2 port 3200.  
+Without variables you would write the same task twice.  
+With a variable you write it once:
+
+```yaml
+content: "PORT={{ app_port }}"
+```
+
+| Server | `app_port` is | The task writes |
+|---|---|---|
+| app1 | 3100 | `PORT=3100` |
+| app2 | 3200 | `PORT=3200` |
+
+Think of a form letter: "Dear `{{ name }}`" is written once, and every reader sees their own name.
+
+## The words you will meet
+
+| Word | Plain meaning |
+|---|---|
+| **Variable** | a name for a value, such as `app_port` |
+| `{{ app_port }}` | "put the value here" |
+| `group_vars/` | values for a whole group of servers |
+| `host_vars/` | values for one server |
+| **Fact** | a value Ansible discovers by itself, such as the IP address |
+| **Register** | keep the result of a task to use it later |
+
+## Where the values live
+
+```text
+group_vars/all.yml      app_port: 3000     every server
+group_vars/app.yml      app_port: 3100     servers in [app]
+host_vars/app2.yml      app_port: 3200     only app2
+```
+
+The file name does the work: `app.yml` is for the group `app`, `app2.yml` is for the server `app2`.  
+Ansible loads these files by itself, so the playbook never mentions them.
+
+**The closest value wins**: one server beats its group, and its group beats `all`.
 
 ## Prerequisites
 
     ansible --version            # ansible-core 2.18 or later
-    docker ps                    # lb1, app1, app2, db1 running
-
----
-
-## Starting checks
-
-    ansible all -m ping
+    docker version               # Docker must be running
 
 ### Bootstrap
 
     ../lab-env/reset.sh
 
+Then check that all four servers answer:
+
+    ansible all -m ping
+
 ---
 
-## Step 1: Variables from the inventory folders
+## Step 1: One name, different values
+
+**The idea:** the same variable can have a different value on each server.
 
 **Do**
 
-    ansible-inventory --host app1
-    ansible-inventory --host app2
-    ansible-inventory --graph --vars
+Open the three files listed above.
+
+**Predict first:** what is `app_port` on lb1, app1, app2 and db1?
+
     ansible-playbook vars.yml
 
-**Expect**
+<details>
+<summary>Check your answer</summary>
 
-- `app1`: `app_port: 3100` (from `group_vars/app.yml`), `node_env: production`, and `app_name`, `deploy_env`, `mongo_port` from `group_vars/all.yml`.
-- `app2`: the same, except `app_port: 3200` (from `host_vars/app2.yml`).
-- `--graph --vars` shows the variables under each host in the tree.
-- The playbook prints one line per host: `lb1: app_port=3000 env=dev node_env=not set`, `app1: app_port=3100 ...`, `app2: app_port=3200 ...`, `db1: app_port=3000 ...`.
-- The `run_once` task prints a single line, for the first host only.
+| Server | `app_port` | Because |
+|---|---|---|
+| lb1 | 3000 | only `all.yml` applies |
+| app1 | 3100 | `app.yml` beats `all.yml` |
+| app2 | 3200 | `app2.yml` beats `app.yml` |
+| db1 | 3000 | only `all.yml` applies |
 
-**Why**
+</details>
 
-Ansible loads `group_vars/<group>.yml` and `host_vars/<host>.yml` automatically, next to the inventory or the playbook.  
-The more specific source wins: **host > child group > parent group > `all`**.
+**What happened**
 
-`{{ ... }}` is **Jinja2**, the template language Ansible uses everywhere.  
-`| default('not set')` is a **filter**: it gives a fallback when a variable is missing, instead of failing.
+[`vars.yml`](vars.yml) has one task that prints a message, using the `debug` module.  
+`debug` is Ansible's "print": it changes nothing.
 
-`inventory_hostname`, `group_names` and `groups` are **magic variables** that Ansible always sets: this host's name, the groups it belongs to, and every group with its members.
+lb1 and db1 show `node_env=not set`, because only the app group has that variable.  
+`{{ node_env | default('not set') }}` means "use this text if the variable does not exist".
+
+> **Golden rule:** when a value surprises you, ask Ansible before changing anything:
+>
+>     ansible-inventory --host app2
 
 ---
 
-## Step 2: Who wins
+## Step 2: Override a value for one run
+
+**The idea:** sometimes you want a different value just this once.
 
 **Do**
 
     ansible-playbook vars.yml -e app_port=9999
-
-Then add `app_port: 5000` under `vars:` in `vars.yml` (next to `greeting`) and run:
-
     ansible-playbook vars.yml
-    ansible-playbook vars.yml -e app_port=9999
-
-Remove the `app_port: 5000` line afterwards.
 
 **Expect**
 
-- With `-e`: **every** host shows `app_port=9999`.
-- With `app_port: 5000` in the play: every host shows `5000`, overriding `group_vars` and `host_vars`.
-- With both, `-e` still wins: `9999`.
+- With `-e`: every server shows `9999`.
+- Without it: the normal values are back. Nothing was saved.
 
-**Why**
+**What happened**
 
-Ansible has more than twenty precedence levels.  
-These are the ones that matter day to day, from weakest to strongest:
-
-1. role defaults (Session 6)
-2. `group_vars/all`
-3. `group_vars/<group>`
-4. `host_vars/<host>`
-5. facts and registered variables
-6. play `vars:`
-7. task `vars:` and `set_fact`
-8. **extra vars (`-e`): always win**
-
-Use `group_vars` and `host_vars` for most values.  
-Reserve `-e` for one-off overrides, because it beats everything, including what the playbook itself sets.
+`-e` means **extra variable**, and it beats every file.  
+Keep it for exceptions: values you want every time belong in the files, where others can see them.
 
 ---
 
-## Step 3: Facts, `register` and `set_fact`
+## Step 3: Let Ansible discover values
+
+**The idea:** you should not have to type a server's IP address or memory size.  
+Ansible can look.
 
 **Do**
 
     ansible-playbook facts.yml --limit app1,db1
-    ansible db1 -m setup | less          # press / to search, q to quit
 
 **Expect**
 
-- One line per host: `app1 runs Ubuntu 24.04 on aarch64, N vCPUs, N MB, IP 172.x.x.x` (`x86_64` on an Intel machine). The numbers are your Docker VM's.
-- `rc=0, first line: Filesystem Size Used Avail Use% Mounted on`.
-- `is_big: true` or `false`, depending on your vCPUs.
-- Recap: `changed=0` for both hosts, even though a `command` ran.
+One line per server, similar to this (your numbers will differ):
 
-**Why**
+```text
+app1 runs Ubuntu 24.04 on aarch64, 8 vCPUs, 7940 MB, IP 172.18.0.3
+```
 
-**Facts** are gathered by the `setup` module at the start of each play and live in `ansible_facts`.  
-Use them to adapt to each host: package names per distribution, sizes per memory, and so on.
+**What happened**
 
-- `register: disk` saves a task's full result (`rc`, `stdout`, `stdout_lines`, `changed`...) into a variable for the next tasks.
-- `changed_when: false` tells Ansible this command only **reads**. Without it, `command` always says `changed` (Session 1), and the recap stops telling the truth.
-- `set_fact` creates a variable for this host, for the rest of the run.
+Remember **Gathering Facts**, the task you never wrote?  
+This is what it is for: it fills `ansible_facts` with information about each server.
+
+| You write | You get |
+|---|---|
+| `ansible_facts['distribution']` | `Ubuntu` |
+| `ansible_facts['default_ipv4']['address']` | its IP address |
+
+The brackets open one box inside another: first `default_ipv4`, then `address` inside it.
+
+[`facts.yml`](facts.yml) shows two more ways to get a value:
+
+```yaml
+- name: Run a command and keep its result
+  ansible.builtin.command: df -h /
+  register: disk            # save the result under the name "disk"
+  changed_when: false       # this only reads, so never report "changed"
+```
+
+A later task can then use `disk.stdout_lines[0]`, the first line of the output.  
+`set_fact` creates a variable from a calculation: here `is_big`, true with 4 vCPUs or more.
 
 ---
 
-## Step 4: Values from other hosts
+## Step 4: Write a real configuration file
+
+**The idea:** put it together.  
+Each app server gets a file with its own port, and the address of the database.
 
 **Do**
 
+Open [`config.yml`](config.yml), find `content:`, and guess what app2's file will contain.
+
     ansible-playbook config.yml
-    ansible app2 -a 'cat /etc/items/app.env'
-    ansible db1 -m setup -a 'filter=ansible_default_ipv4' | grep '"address"'
-    ansible app1 -m setup -a 'filter=ansible_local'
-    ansible-playbook config.yml
+    ansible app -a 'cat /etc/items/app.env'
 
 **Expect**
 
-- `app.env` on `app2` has `APP_PORT_INTERNAL=3200`, `NODE_ENV=production` and `MONGO_HOST=<db1's IP>`: the same address as the `setup` filter shows.
-- `ansible_local` on `app1` shows `items` → `app` → `env: dev`, `port: "3100"`: the **custom fact** written by the playbook.
-- The second run is `changed=0`.
+```text
+app1:  APP_PORT_INTERNAL=3100
+app2:  APP_PORT_INTERNAL=3200
+both:  MONGO_HOST=172.x.x.x      the address of db1
+```
 
-**Why**
+**What happened**
 
-`hostvars['db1']` holds everything Ansible knows about another host, including its facts.  
-**Only if those facts were gathered in this run.** That is why `config.yml` starts with a play on `db` that does nothing but gather facts.
+The app servers needed a value that belongs to **another** server:
 
-Files in `/etc/ansible/facts.d/*.fact` on a managed host (INI or JSON) appear as `ansible_local` facts.  
-A host can describe itself to later runs: its role, an installed version, a deploy date.
+```yaml
+db_host: "{{ hostvars[groups['db'][0]]['ansible_facts']['default_ipv4']['address'] }}"
+```
+
+It looks scary, so read it one box at a time:
+
+| Piece | Meaning |
+|---|---|
+| `groups['db'][0]` | the first server in the group `db`: db1 |
+| `hostvars[...]` | everything Ansible knows about that server |
+| `['ansible_facts']['default_ipv4']['address']` | its IP address |
+
+Ansible knows db1's address only if it has looked at db1 **in this run**.  
+That is why `config.yml` starts with a play on `db` that has no tasks: it is there to gather facts.
+
+Run it again and you get `changed=0`, as always.
 
 ---
 
-## Step 5: The `--limit` trap
+## Step 5: Add your own variable
+
+**The idea:** follow a value all the way, from its file to the server.
 
 **Do**
 
-    ansible-playbook config.yml --limit app
-    ansible-playbook config.yml --limit 'app,db'
+Add a line `LOG_LEVEL=...` to `app.env`: `info` everywhere, but `debug` on app2.
+
+1. Which file is for every server? Add `log_level: info` there.
+2. Which file is only for app2? Add `log_level: debug` there.
+3. In `config.yml`, add the line under `MONGO_PORT=...`, with the same indentation.
+
+<details>
+<summary>Show the changes</summary>
+
+```yaml
+# group_vars/all.yml
+log_level: info
+
+# host_vars/app2.yml
+log_level: debug
+
+# config.yml, inside content:
+          LOG_LEVEL={{ log_level }}
+```
+
+</details>
+
+    ansible-playbook config.yml --diff
+    ansible app -a 'grep LOG_LEVEL /etc/items/app.env'
 
 **Expect**
 
-- With `--limit app`, both app servers fail: `Error while resolving value for 'content': object of type 'dict' has no attribute 'default_ipv4'`.
-- With `--limit 'app,db'`, it works and reports `changed=0`.
-
-**Why**
-
-`--limit app` skipped the `db` play, so `db1`'s facts were never gathered, and `hostvars['db1']['ansible_facts']` is empty.  
-Plays that read facts from other hosts need those hosts **in the run**, or a **fact cache** (`fact_caching` in `ansible.cfg`) that keeps facts between runs.
+`info` on app1 and `debug` on app2.  
+To undo your edits: `git restore group_vars host_vars config.yml`.
 
 ---
 
 ## End of Session 3: checkpoint
 
     ansible-playbook config.yml          # changed=0
-    ansible app1 -a 'cat /etc/items/app.env'
 
-Session 4 (`../04-templates-handlers/`) replaces the inline `content:` with real templates.
+You are ready for Session 4 when you can, without looking:
+
+- [ ] give a group one value and a single server another
+- [ ] predict which value wins
+- [ ] say what a fact is and where it comes from
+- [ ] explain what `register` does
+- [ ] read `hostvars[...]` one box at a time
+
+[Session 4](../04-templates-handlers/) moves long `content:` blocks into their own files, called templates.
+
+---
+
+## Going further
+
+Optional on a first pass.  
+The **Core** set of the [quiz](../quiz/) covers only the steps above, so you can take it now; the full quiz asks about these topics too.
+
+### The full order of who wins
+
+From weakest to strongest, the levels that matter day to day:
+
+1. role defaults (Session 6)
+2. `group_vars/all`
+3. `group_vars/<group>` (a child group beats its parent)
+4. `host_vars/<host>`
+5. facts
+6. `vars:` in a play
+7. `vars:` in a task
+8. `set_fact` and registered variables
+9. **extra vars (`-e`): always win**
+
+See level 6 for yourself: add `app_port: 5000` under `vars:` in `vars.yml`, next to `greeting`.
+
+    ansible-playbook vars.yml                      # 5000 everywhere
+    ansible-playbook vars.yml -e app_port=9999     # 9999: -e still wins
+
+Remove the line afterwards.
+
+### The `--limit` trap
+
+    ansible-playbook config.yml --limit app
+
+It fails with `has no attribute 'default_ipv4'`.  
+`--limit app` skipped the play on `db`, so Ansible never looked at db1 and does not know its address.  
+Include the database and it works:
+
+    ansible-playbook config.yml --limit 'app,db'
+
+Another answer is a **fact cache** (`fact_caching` in `ansible.cfg`), which remembers facts between runs.
+
+### Variables that are always there
+
+Ansible sets these **magic variables** itself:
+
+| Variable | Contains |
+|---|---|
+| `inventory_hostname` | this server's name |
+| `group_names` | the groups this server is in |
+| `groups` | every group, with its servers |
+
+In `vars.yml`, `run_once: true` runs a task a single time instead of once per server.
+
+### A server that describes itself
+
+`config.yml` also installs a **custom fact**: a small file in `/etc/ansible/facts.d/`, ending in `.fact`.  
+Ansible reads it back as `ansible_local` in later runs:
+
+    ansible app1 -m setup -a 'filter=ansible_local'
+
+It is useful for a role, an installed version or a deploy date.
+
+### Exploring facts
+
+    ansible db1 -m setup | less          # press / to search, q to quit
+    ansible-inventory --graph --vars     # variables under each server
+
+### Stretch ideas
+
+- Turn on a JSON fact cache in `ansible.cfg` (`gathering = smart`, `fact_caching = jsonfile`, `fact_caching_connection = .facts`) and run the failing command from "The `--limit` trap" again. Add `.facts/` to `.gitignore`.
+- Add `group_vars/backend.yml` with `app_port: 3050`. Which hosts change, and why does `app1` still show `3100`?
+- Print `ansible_facts['mounts'] | map(attribute='mount') | list` for one host.
 
 ---
 
@@ -198,21 +357,6 @@ Going straight on to the next lab? Skip this step.
 |---|---|
 | `'xyz' is undefined` | Typo, or the variable lives in a group the host is not in: `ansible-inventory --host <host>` |
 | A `group_vars` file is ignored | It must be named exactly like the group (`app.yml` for `[app]`) and sit next to the inventory or playbook |
-| `has no attribute 'default_ipv4'` | Facts for that host were not gathered: see Step 5 |
+| `has no attribute 'default_ipv4'` | Facts for that host were not gathered: see "The `--limit` trap" |
 | `Destination directory ... does not exist` | `copy` does not create parent directories. Add a `file: state=directory` task first |
 | YAML error near `{{` | A value that **starts** with `{{` must be quoted: `msg: "{{ x }}"` |
-
-## Done when you can, without looking
-
-- [ ] put a variable in `group_vars` and `host_vars`, and predict which value wins
-- [ ] list the precedence levels you use most, and say why `-e` should be rare
-- [ ] read facts with `ansible_facts[...]` and find one with `setup -a filter=...`
-- [ ] use `register`, `changed_when: false` and `set_fact`
-- [ ] read another host's facts with `hostvars`, and explain when that fails
-- [ ] create a custom fact and read it back
-
-## Stretch ideas
-
-- Turn on a JSON fact cache in `ansible.cfg` (`gathering = smart`, `fact_caching = jsonfile`, `fact_caching_connection = .facts`) and run Step 5's failing command again. Add `.facts/` to `.gitignore`.
-- Add `group_vars/backend.yml` with `app_port: 3050`. Which hosts change, and why does `app1` still show `3100`?
-- Print `ansible_facts['mounts'] | map(attribute='mount') | list` for one host.

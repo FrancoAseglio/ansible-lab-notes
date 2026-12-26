@@ -7,6 +7,7 @@ window.Quiz.questionData.push({
     {
       "type": "mcq",
       "difficulty": "Intermediate",
+      "core": true,
       "category": "Keys",
       "assessmentArea": "fundamentals",
       "source": "11-security-hardening/harden.yml",
@@ -39,6 +40,7 @@ window.Quiz.questionData.push({
     {
       "type": "match",
       "difficulty": "Intermediate",
+      "core": true,
       "category": "validate",
       "assessmentArea": "repo-recall",
       "source": "11-security-hardening/harden.yml",
@@ -104,6 +106,7 @@ window.Quiz.questionData.push({
     {
       "type": "mcq",
       "difficulty": "Intermediate",
+      "core": true,
       "category": "Audits",
       "assessmentArea": "fundamentals",
       "source": "11-security-hardening/README.md",
@@ -134,6 +137,57 @@ window.Quiz.questionData.push({
       ],
       "canonicalAnswer": "ansible app1 -b -a 'sshd -T'",
       "explanation": "`sshd -T` prints every setting after all includes, so you see the winner, not just one file's content."
+    },
+    {
+      "type": "mcq",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "SSH keys",
+      "assessmentArea": "fundamentals",
+      "source": "11-security-hardening/README.md",
+      "prompt": "Which half of an SSH key goes on the server?",
+      "options": [
+        "The public key (`.pub`)",
+        "The private key",
+        "Both",
+        "Neither: the server creates its own"
+      ],
+      "correct": 0,
+      "explanation": "The public key is the lock, and anyone may see it. The private key never leaves the computer of its owner."
+    },
+    {
+      "type": "mcq",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Removing a person",
+      "assessmentArea": "fundamentals",
+      "source": "11-security-hardening/README.md",
+      "prompt": "bob leaves. You delete the `bob` entry from `people` instead of adding `state: absent`, and run the playbook. What happens to the account?",
+      "options": [
+        "It is removed from every server",
+        "It is locked but not removed",
+        "It stays on the servers",
+        "The run fails"
+      ],
+      "correct": 2,
+      "explanation": "Ansible forgets what you stop mentioning; it does not remove it. `state: absent` says that the account must not exist."
+    },
+    {
+      "type": "mcq",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Lockout",
+      "assessmentArea": "fundamentals",
+      "source": "11-security-hardening/README.md",
+      "prompt": "What is the danger when you change the SSH settings of a server?",
+      "options": [
+        "The server becomes slower",
+        "You can lock everyone out, including Ansible, which then cannot repair it",
+        "The inventory is deleted",
+        "The packages must be installed again"
+      ],
+      "correct": 1,
+      "explanation": "That is why the lab checks the new file with `validate`, uses a guard before the change, and logs in again right after."
     }
   ]
 });

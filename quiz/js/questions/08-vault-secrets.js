@@ -7,6 +7,7 @@ window.Quiz.questionData.push({
     {
       "type": "mcq",
       "difficulty": "Intermediate",
+      "core": true,
       "category": "Layout",
       "assessmentArea": "repo-recall",
       "source": "08-vault-secrets/group_vars/all/vars.yml",
@@ -23,6 +24,7 @@ window.Quiz.questionData.push({
     {
       "type": "command",
       "difficulty": "Easy",
+      "core": true,
       "category": "ansible-vault",
       "assessmentArea": "fundamentals",
       "source": "08-vault-secrets/README.md",
@@ -37,6 +39,7 @@ window.Quiz.questionData.push({
     {
       "type": "tf",
       "difficulty": "Intermediate",
+      "core": true,
       "category": "Password file",
       "assessmentArea": "repo-recall",
       "source": "08-vault-secrets/README.md",
@@ -63,6 +66,7 @@ window.Quiz.questionData.push({
     {
       "type": "mcq",
       "difficulty": "Intermediate",
+      "core": true,
       "category": "Leaks",
       "assessmentArea": "fundamentals",
       "source": "08-vault-secrets/README.md",
@@ -118,6 +122,68 @@ window.Quiz.questionData.push({
         }
       ],
       "explanation": "Rotating the vault password (`rekey`) and rotating a secret (`edit` + a run) are different jobs; Lab 8 does both."
+    },
+    {
+      "type": "match",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Two kinds of password",
+      "assessmentArea": "repo-recall",
+      "source": "08-vault-secrets/README.md",
+      "prompt": "Match each item of Lab 8 with what it is:",
+      "pairs": [
+        {
+          "left": "`lab-vault-pass`",
+          "right": "The key that opens the safe"
+        },
+        {
+          "left": "`change-me-1`",
+          "right": "A secret inside the safe"
+        },
+        {
+          "left": "`group_vars/all/vault.yml`",
+          "right": "The locked safe, which can go in git"
+        },
+        {
+          "left": "`.vault-pass`",
+          "right": "The file that holds the key, which must never go in git"
+        }
+      ],
+      "explanation": "The vault password protects the file. The secrets are what the file contains."
+    },
+    {
+      "type": "mcq",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Changing a secret",
+      "assessmentArea": "fundamentals",
+      "source": "08-vault-secrets/README.md",
+      "prompt": "You change a password with `ansible-vault edit`, but do not run the playbook. Which password works on the server?",
+      "options": [
+        "The new one",
+        "Both",
+        "The old one",
+        "Neither"
+      ],
+      "correct": 2,
+      "explanation": "You changed a file on your computer. The server gets the new value only when the playbook runs."
+    },
+    {
+      "type": "mcq",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "no_log",
+      "assessmentArea": "fundamentals",
+      "source": "08-vault-secrets/README.md",
+      "prompt": "What does `no_log: true` do, and what does it cost?",
+      "options": [
+        "It hides the details of the task, including the reason when it fails",
+        "It encrypts the task, which makes it slower",
+        "It skips the task, so it must be run by hand",
+        "It deletes the log files, so there is no history"
+      ],
+      "correct": 0,
+      "explanation": "A password printed on the screen has leaked. To find the hidden reason, ask for the variable with the `debug` module."
     }
   ]
 });

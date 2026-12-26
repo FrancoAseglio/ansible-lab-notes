@@ -1,7 +1,13 @@
 ---
 # A playbook is a list of PLAYS. Each play maps a group of hosts to a list of
 # TASKS, and each task calls one module: the same modules as in Session 1.
+#
+#   hosts:   where?          (Session 1: the group after `ansible`)
+#   become:  as who?         (Session 1: -b)
+#   module:  which tool?     (Session 1: -m)
+#   below:   which details?  (Session 1: -a)
 
+# PLAY 1: runs on lb1
 - name: Web server on the load balancer
   hosts: lb
   become: true            # every task in this play runs through sudo
@@ -30,6 +36,7 @@
         state: started
         enabled: true
 
+# PLAY 2: runs on app1 and app2
 - name: Base setup for the app servers
   hosts: app
   become: true

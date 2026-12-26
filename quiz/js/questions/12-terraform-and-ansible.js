@@ -7,6 +7,7 @@ window.Quiz.questionData.push({
     {
       "type": "mcq",
       "difficulty": "Easy",
+      "core": true,
       "category": "Ownership",
       "assessmentArea": "fundamentals",
       "source": "12-terraform-and-ansible/README.md",
@@ -23,6 +24,7 @@ window.Quiz.questionData.push({
     {
       "type": "mcq",
       "difficulty": "Intermediate",
+      "core": true,
       "category": "Hand-off",
       "assessmentArea": "repo-recall",
       "source": "12-terraform-and-ansible/terraform/main.tf",
@@ -34,11 +36,12 @@ window.Quiz.questionData.push({
         "Terraform runs `ansible-playbook` in a provisioner"
       ],
       "correct": 0,
-      "explanation": "The file includes values only known after apply (the container IDs). Step 5 shows the alternative: Docker labels read by a dynamic inventory."
+      "explanation": "The file includes values only known after apply (the container IDs). The lab also shows an alternative in Going further: Docker labels read by a dynamic inventory."
     },
     {
       "type": "tf",
       "difficulty": "Intermediate",
+      "core": true,
       "category": "Timing",
       "assessmentArea": "fundamentals",
       "source": "12-terraform-and-ansible/site.yml",
@@ -49,6 +52,7 @@ window.Quiz.questionData.push({
     {
       "type": "mcq",
       "difficulty": "Intermediate",
+      "core": true,
       "category": "Scaling",
       "assessmentArea": "repo-recall",
       "source": "12-terraform-and-ansible/README.md",
@@ -131,6 +135,62 @@ window.Quiz.questionData.push({
         }
       ],
       "explanation": "The playbook stays the same; what changes is where it runs, and when."
+    },
+    {
+      "type": "mcq",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Two halves",
+      "assessmentArea": "repo-recall",
+      "source": "12-terraform-and-ansible/README.md",
+      "prompt": "Terraform has just created `tf-web3`. Does it answer visitors already?",
+      "options": [
+        "Yes, Terraform installs nginx too",
+        "Yes, because it is in the inventory",
+        "Yes, after about a minute",
+        "No, it is empty until Ansible configures it"
+      ],
+      "correct": 3,
+      "explanation": "Creating is the work of Terraform. Installing nginx and telling the load balancer about the new server is the work of Ansible."
+    },
+    {
+      "type": "match",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Commands",
+      "assessmentArea": "repo-recall",
+      "source": "12-terraform-and-ansible/README.md",
+      "prompt": "Match each command with what it does in Lab 12:",
+      "pairs": [
+        {
+          "left": "`terraform plan`",
+          "right": "Shows which servers would be created or removed"
+        },
+        {
+          "left": "`terraform apply`",
+          "right": "Creates the servers"
+        },
+        {
+          "left": "`ansible-playbook site.yml`",
+          "right": "Configures what is inside the servers"
+        },
+        {
+          "left": "`terraform destroy`",
+          "right": "Deletes everything Terraform created"
+        }
+      ],
+      "explanation": "The order is always the same: first the servers exist, then they are configured."
+    },
+    {
+      "type": "tf",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Replacing",
+      "assessmentArea": "repo-recall",
+      "source": "12-terraform-and-ansible/README.md",
+      "prompt": "To replace a broken server in Lab 12, you create a new one with Terraform and run the same playbook, without changing it.",
+      "correct": true,
+      "explanation": "A new server and the same playbook give the same result, so replacing is often easier than repairing."
     }
   ]
 });

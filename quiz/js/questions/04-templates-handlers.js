@@ -7,6 +7,7 @@ window.Quiz.questionData.push({
     {
       "type": "tf",
       "difficulty": "Intermediate",
+      "core": true,
       "category": "Templates",
       "assessmentArea": "fundamentals",
       "source": "04-templates-handlers/README.md",
@@ -33,6 +34,7 @@ window.Quiz.questionData.push({
     {
       "type": "tf",
       "difficulty": "Easy",
+      "core": true,
       "category": "Handlers",
       "assessmentArea": "repo-recall",
       "source": "04-templates-handlers/README.md",
@@ -43,6 +45,7 @@ window.Quiz.questionData.push({
     {
       "type": "mcq",
       "difficulty": "Intermediate",
+      "core": true,
       "category": "validate",
       "assessmentArea": "artifact-application",
       "source": "04-templates-handlers/site.yml",
@@ -123,6 +126,68 @@ window.Quiz.questionData.push({
       ],
       "canonicalAnswer": "upstream backends {\n{% for host in groups['app'] %}\n    server {{ host }}:80;\n{% endfor %}\n}",
       "explanation": "`groups['app']` is the list of host names in the group. Add a host to the inventory and the next run adds its line and reloads nginx."
+    },
+    {
+      "type": "mcq",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Templates",
+      "assessmentArea": "fundamentals",
+      "source": "04-templates-handlers/README.md",
+      "prompt": "What is the difference between the `copy` and `template` modules?",
+      "options": [
+        "`copy` works on one server, `template` on many",
+        "`template` fills in the blanks for each server before sending the file; `copy` sends it as it is",
+        "`template` is only for HTML pages",
+        "`copy` needs root and `template` does not"
+      ],
+      "correct": 1,
+      "explanation": "That is why one template can give `app1` and `app2` a different page."
+    },
+    {
+      "type": "mcq",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Handlers",
+      "assessmentArea": "fundamentals",
+      "source": "04-templates-handlers/README.md",
+      "prompt": "`notify: Reload nginx` is on the template task. When is nginx reloaded?",
+      "options": [
+        "On every run",
+        "Only if the task failed",
+        "Only if the task changed the file",
+        "Only on the first run"
+      ],
+      "correct": 2,
+      "explanation": "A handler is like a doorbell: it answers only when somebody rings, and only a changed task rings."
+    },
+    {
+      "type": "match",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Jinja2",
+      "assessmentArea": "artifact-application",
+      "source": "04-templates-handlers/README.md",
+      "prompt": "Match each piece of a template with what it does:",
+      "pairs": [
+        {
+          "left": "`{{ site_title }}`",
+          "right": "Writes a value"
+        },
+        {
+          "left": "`{% if ... %}`",
+          "right": "Keeps a part only if something is true"
+        },
+        {
+          "left": "`{% for ... %}`",
+          "right": "Repeats a part for each element"
+        },
+        {
+          "left": "`{# ... #}`",
+          "right": "Is a note that is never copied"
+        }
+      ],
+      "explanation": "`{{ }}` prints something, `{% %}` decides something, and `{# #}` is a comment."
     }
   ]
 });

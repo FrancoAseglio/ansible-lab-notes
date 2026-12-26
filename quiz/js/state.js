@@ -4,6 +4,7 @@
     modules: [],                 // loaded question modules (see data/loader.js)
     selectedModuleIds: new Set(),
     selectedDifficulties: new Set(Quiz.DIFFICULTIES),
+    questionSet: 'all',          // 'all' or 'core' (see QUESTION_SETS)
     activeQuestions: [],         // the run currently in progress
     currentIndex: 0,
     instantFeedback: true,
@@ -43,11 +44,16 @@
     return true;
   }
 
-  /** Questions matching the selected modules and difficulty levels. */
+  /** True when a question belongs to the chosen question set (everything, or core only). */
+  function inQuestionSet(q) {
+    return state.questionSet === 'all' || q.core === true;
+  }
+
+  /** Questions matching the selected modules, question set and difficulty levels. */
   function getPool() {
     return state.modules
       .filter((m) => state.selectedModuleIds.has(m.id))
-      .flatMap((m) => m.questions.filter((q) => state.selectedDifficulties.has(q.difficulty)));
+      .flatMap((m) => m.questions.filter((q) => inQuestionSet(q) && state.selectedDifficulties.has(q.difficulty)));
   }
 
   function getMissedQuestions() {
@@ -77,5 +83,5 @@
     state.showAllInReview = false;
   }
 
-  Object.assign(Quiz, { state, setModules, getPool, getMissedQuestions, resetRun, totalQuestionCount, getPassRecord, recordRun });
+  Object.assign(Quiz, { state, setModules, inQuestionSet, getPool, getMissedQuestions, resetRun, totalQuestionCount, getPassRecord, recordRun });
 })(window.Quiz = window.Quiz || {});

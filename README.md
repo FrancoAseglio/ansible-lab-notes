@@ -30,7 +30,14 @@ Notes from my own learning path. Not perfect, but hopefully useful. Issues and P
 Suggested order: follow the numbers.  
 Every lab describes its starting state and most start from fresh servers (`./lab-env/reset.sh`), so you can also jump to a single topic.
 
-Test yourself afterwards with the [interactive quiz](quiz/): open `quiz/index.html` in a browser.
+Every lab has the same shape:
+
+- **The idea in one minute** and a list of new words, in plain language.
+- **Numbered steps**, each with its reason, what to type and what to expect. Some ask you to predict the result first, with the answer hidden until you click.
+- **Going further**, with the details. New to Ansible? Skip it the first time, and come back before the full quiz.
+
+Test yourself afterwards with the [interactive quiz](quiz/): open `quiz/index.html` in a browser.  
+Its **Core** set covers only the numbered steps, so you can use it right after each lab.
 
 ## The lab servers
 

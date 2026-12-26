@@ -1,6 +1,6 @@
 (function (Quiz) {
-  const { state, getPool } = Quiz;
-  const { DIFFICULTIES } = Quiz;
+  const { state, getPool, inQuestionSet } = Quiz;
+  const { DIFFICULTIES, QUESTION_SETS } = Quiz;
   const { els } = Quiz;
   const { el, escapeHtml } = Quiz;
   const { showScoreBadge } = Quiz;
@@ -13,9 +13,25 @@
     els.problemsBanner.classList.toggle('hidden', problems.length === 0);
     els.problemsList.innerHTML = problems.map((p) => `<li>${escapeHtml(p)}</li>`).join('');
 
+    els.questionSetList.replaceChildren(...QUESTION_SETS.map(questionSetChoice));
     els.difficultyList.replaceChildren(...DIFFICULTIES.map(difficultyChoice));
     buildPipeline();
     refreshModuleChips();
+  }
+
+  function questionSetChoice(set) {
+    const choice = el('label', 'difficulty-choice');
+    const radio = el('input');
+    radio.type = 'radio';
+    radio.name = 'questionSet';
+    radio.value = set.id;
+    radio.checked = state.questionSet === set.id;
+    radio.addEventListener('change', () => {
+      state.questionSet = set.id;
+      refreshModuleChips();
+    });
+    choice.append(radio, el('span', 'difficulty-choice__name', escapeHtml(set.label)));
+    return choice;
   }
 
   function difficultyChoice(difficulty) {
@@ -207,7 +223,7 @@
           <span class="pipeline__detail-title">${pass ? 'Passed' : 'Finish line: pass the full assessment'}</span>
           <span class="pipeline__detail-desc">${pass
             ? `You scored ${pass.pct}% on a run of all ${all} questions (${pass.date}).`
-            : `Score ${Quiz.PASS_PERCENT}% or more on a run with every stop and every difficulty included (${all} questions) to light this stop.`}</span>
+            : `Score ${Quiz.PASS_PERCENT}% or more on a run with every stop, every difficulty and the Everything set included (${all} questions) to light this stop.`}</span>
         </span>
         <span class="pipeline__detail-meta">
           <span class="pipeline__detail-count">${pass ? `best ${pass.pct}%` : `goal ${Quiz.PASS_PERCENT}%`}</span>
@@ -264,7 +280,7 @@
       checkbox.checked = state.selectedDifficulties.has(checkbox.value);
       const count = state.modules
         .filter((module) => state.selectedModuleIds.has(module.id))
-        .reduce((sum, module) => sum + module.questions.filter((q) => q.difficulty === checkbox.value).length, 0);
+        .reduce((sum, module) => sum + module.questions.filter((q) => inQuestionSet(q) && q.difficulty === checkbox.value).length, 0);
       choice.querySelector('.difficulty-choice__count').textContent = count;
     });
 
@@ -280,7 +296,7 @@
   }
 
   function availableQuestionCount(module) {
-    return module.questions.filter((question) => state.selectedDifficulties.has(question.difficulty)).length;
+    return module.questions.filter((question) => inQuestionSet(question) && state.selectedDifficulties.has(question.difficulty)).length;
   }
 
   function setAllModules(on) {

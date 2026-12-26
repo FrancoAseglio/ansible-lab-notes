@@ -1,4 +1,4 @@
-# Step 6 (read only, needs an AWS account to run): the cloud version of
+# Going further (read only, needs an AWS account to run): the cloud version of
 # this session. Terraform tags the EC2 instances it creates, for example
 #   tags = { Project = "items", Role = "web" }
 # and this inventory finds them by those tags. No inventory file is passed

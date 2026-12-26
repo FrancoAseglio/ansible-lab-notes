@@ -2,168 +2,338 @@
 
 **Work from this directory:** `cd 04-templates-handlers`
 
-**Goal:** generate configuration files from **Jinja2 templates**, different on every host, and restart or reload services **only when their configuration actually changed**, using **handlers**.  
-You build a small load-balanced site: nginx on both app servers, and nginx on `lb1` spreading requests across them.
+**Goal:** create configuration files that adapt to each server, and reload a service only when its configuration changed.
 
 **Starting state:** fresh lab servers.  
 **Ending state:** `localhost:8080` alternating between `app1` and `app2`.
 
-Read `group_vars/all.yml`, `templates/index.html.j2`, `templates/nginx-lb.conf.j2`, then `site.yml`.
+New to Ansible? Do Steps 1 to 5 in order and skip [Going further](#going-further) for now.
 
-## Golden rule
+## The idea in one minute
 
-**Never replace a service's configuration without testing it first.** `validate:` checks the new file before it goes live.
+Two new tools, each solving one problem:
+
+| Problem | Tool | In plain words |
+|---|---|---|
+| Every server needs a slightly different file | **template** | a file with blanks that Ansible fills in |
+| A service must re-read its configuration after a change | **handler** | a task that waits, and runs only if something changed |
+
+By hand, you would edit a file on each server, then try to remember whether you reloaded the service.
+
+## What you will build
+
+```text
+            your browser: localhost:8080
+                       │
+                    ┌──┴──┐
+                    │ lb1 │   nginx, the load balancer
+                    └──┬──┘
+               ┌───────┴───────┐
+            ┌──┴───┐        ┌──┴───┐
+            │ app1 │        │ app2 │   nginx, each with its own page
+            └──────┘        └──────┘
+```
+
+A **load balancer** receives every request and shares them between the app servers.
+
+## The words you will meet
+
+| Word | Plain meaning |
+|---|---|
+| **Jinja2** | the language of the blanks: `{{ ... }}` and `{% ... %}` |
+| **Render** | fill in the blanks |
+| `.j2` | the usual ending of a template file |
+| `notify` | "if I changed something, call this handler" |
+| **Reload** | re-read the configuration without stopping |
+
+## How to read a template
+
+You know `{{ ... }}` from Session 3.  
+There are three more marks:
+
+| You see | It means |
+|---|---|
+| `{{ site_title }}` | write the value here |
+| `{% if ... %}` ... `{% endif %}` | keep this part only if it is true |
+| `{% for host in ... %}` ... `{% endfor %}` | repeat this part for each one |
+| `{# ... #}` | a note for you, never copied |
+
+This part of [`templates/nginx-lb.conf.j2`](templates/nginx-lb.conf.j2):
+
+```jinja
+{% for host in groups['app'] %}
+        server {{ host }}:{{ lb_backend_port }};
+{% endfor %}
+```
+
+becomes this on lb1:
+
+```nginx
+        server app1:80;
+        server app2:80;
+```
+
+Add a third app server to the inventory, and a third line appears on the next run.
 
 ## Prerequisites
 
     ansible --version            # ansible-core 2.18 or later
-    docker ps                    # lb1, app1, app2, db1 running
-
----
-
-## Starting checks
-
-    ansible all -m ping
+    docker version               # Docker must be running
 
 ### Bootstrap
 
     ../lab-env/reset.sh
 
+Then check that all four servers answer:
+
+    ansible all -m ping
+
 ---
 
-## Step 1: Render, deploy, balance
+## Step 1: One template, two pages
+
+**The idea:** the same file produces a different page on each app server.
 
 **Do**
 
+Open [`templates/index.html.j2`](templates/index.html.j2) and find the blanks.  
+Then run the playbook and compare the results:
+
     ansible-playbook site.yml
+    ansible app -a 'cat /var/www/html/index.html'
+
+**Expect**
+
+- app1's page says `Served by <b>app1</b>`, and app2's says `Served by <b>app2</b>`.
+- Each page lists the **other** app server.
+
+**What happened**
+
+| Module | What it does |
+|---|---|
+| `copy` (Session 2) | sends the file exactly as it is |
+| `template` | fills in the blanks for each server, then sends the result |
+
+The filling-in happens on **your** computer.  
+The servers only receive finished files.
+
+---
+
+## Step 2: See the load balancer work
+
+**The idea:** ask four times and see who answers.
+
+**Do**
+
     for i in 1 2 3 4; do curl -s localhost:8080 | grep -o 'Served by <b>[a-z0-9]*'; done
-    curl -sI localhost:8080 | grep -i x-upstream
-    ansible app1 -b -a 'cat /var/www/html/index.html'
+
+**Expect**
+
+The two servers take turns: `app1`, `app2`, `app1`, `app2` (it may start with either one).
+
+Now look at the file that makes it happen, and compare it with its template:
+
     ansible lb1 -b -a 'grep -A4 "upstream app_servers" /etc/nginx/nginx.conf'
 
-**Expect**
-
-- Recap: `changed` on all three hosts, and on `lb1` a line `RUNNING HANDLER [Reload nginx]`.
-- The four `curl` lines alternate: `app1`, `app2`, `app1`, `app2`.
-- `X-Upstream: 172.x.x.x:80`: the app server that answered.
-- `app1`'s page names **app1**, its own IP and OS, the vCPU line (only if it has more than 2), and `Other app servers: app2`.
-- The `upstream` block lists `server app1:80;` and `server app2:80;`.
-
-**Why**
-
-`template` works like `copy`, but first renders the file with Jinja2, **on the control node**, separately for each host, using that host's variables and facts:
-
-| Syntax | Does |
-|---|---|
-| `{{ expr }}` | insert a value |
-| `{% if %}...{% endif %}` | include a part conditionally |
-| `{% for x in list %}...{% endfor %}` | repeat a part |
-| `{# ... #}` | comment, not copied |
-| `x \| filter` | transform: `join`, `difference`, `default`, `int`... |
-
-The upstream list is built from `groups['app']`.  
-Add a server to the inventory and the load balancer picks it up on the next run, with no edit to the template.  
-`{{ ansible_managed }}` writes a "this file is managed by Ansible" header.
-
-`lb_worker_processes: 1` keeps nginx to one worker, so round robin alternates cleanly.  
-With several workers, each keeps its own counter, and the spread looks uneven over a few requests.
-
 ---
 
-## Step 2: No change, no handler
+## Step 3: The handler that stays quiet
 
-**Do**
+**The idea:** a service should be reloaded when its configuration changes, and left alone otherwise.
+
+In [`site.yml`](site.yml), two pieces work together:
+
+```yaml
+    - name: Render the load balancer configuration
+      ansible.builtin.template: ...
+      notify: Reload nginx        # "if I changed, call this handler"
+
+  handlers:
+    - name: Reload nginx          # the same name, exactly
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
+```
+
+It works like a doorbell: the handler comes only if somebody rings.
+
+**Predict first:** you run the playbook again and nothing is different.  
+Will nginx be reloaded?
 
     ansible-playbook site.yml
 
-**Expect**
+<details>
+<summary>Check your answer</summary>
 
-- `changed=0` on the app servers. On `lb1`, the template task is `ok`, and `RUNNING HANDLER` **does not appear**.
+No.  
+The template task says `ok`, so it does not ring, and `RUNNING HANDLER` does not appear.
 
-**Why**
-
-`notify: Reload nginx` fires only when the task reports **changed**.  
-Handlers run **once**, at the end of the play (or at `flush_handlers`), however many tasks notified them.  
-Ten config files changed means one reload, and none changed means no reload.  
-This is how a playbook avoids restarting services for nothing.
+</details>
 
 ---
 
-## Step 3: Change a variable, see the diff, see the reload
+## Step 4: The handler that runs
+
+**The idea:** now change the configuration for real.
+
+`lb_method` decides how requests are shared.  
+Its normal value is in [`group_vars/all.yml`](group_vars/all.yml): `round_robin`, which means taking turns.
 
 **Do**
 
-    ansible-playbook site.yml -e lb_method=least_conn --diff
-    ansible-playbook site.yml -e lb_method=ip_hash
+    ansible-playbook site.yml -e lb_method=ip_hash --diff
 
 **Expect**
 
-- `--diff` shows the rendered change: `+        least_conn;`.
-- The order of events on `lb1`: `Render the load balancer configuration` → `changed`, `Make sure nginx runs` → `ok`, `Run pending handlers now`, `RUNNING HANDLER [Reload nginx]` → `changed`, `Check that the load balancer answers` → `ok`.
+- `--diff` shows a new line: `+        ip_hash;`.
+- `RUNNING HANDLER [Reload nginx]` appears, with `changed: [lb1]`.
 
-**Why**
+**What happened**
 
-`meta: flush_handlers` runs the notified handlers **at that point** instead of at the end of the play.  
-Without it, the `uri` check would test the **old** configuration, because the reload would not have happened yet.  
-"Change, apply, then verify" is a pattern worth copying.
+```text
+the template changed  →  it notified  →  the handler reloaded nginx  →  the check passed
+```
 
-`reloaded` (not `restarted`) tells nginx to re-read its config without dropping connections.  
-Use whichever the service supports.
+If ten tasks notify the same handler, it still runs only **once**.
 
 ---
 
-## Step 4: A broken template never reaches the server
+## Step 5: A mistake that never reaches the server
+
+**The idea:** a typo in a configuration file can take a site down.  
+Test the file before using it.
 
 **Do**
+
+`fastest` is not a real nginx method:
 
     ansible-playbook site.yml -e lb_method=fastest
     curl -s -o /dev/null -w '%{http_code}\n' localhost:8080
-    ansible lb1 -b -a 'grep -n ip_hash /etc/nginx/nginx.conf'
-    ansible lb1 -b -m shell -a 'ls /etc/nginx/nginx.conf*'
 
 **Expect**
 
-- `fatal: [lb1]: FAILED! => ... "msg": "failed to validate"`, with `[emerg] ... unknown directive "fastest"` in `stderr`.
-- `curl` still returns `200`. The live file still has `ip_hash` from Step 3.
-- Several `nginx.conf.<n>.<date>~` files: the `backup: true` copies.
+- The run **fails** with `failed to validate`, and nginx's own message: `unknown directive "fastest"`.
+- `curl` prints `200`: the site still works.
 
-**Why**
+**What happened**
 
-`validate: nginx -t -c %s` runs on the **new** file (`%s` is its temporary path) **before** it replaces the old one.  
-If the command fails, the task fails, and the server keeps the working configuration.  
-Most daemons have such a check: `sshd -t -f %s`, `visudo -cf %s`, `named-checkconf %s`...  
-Use it whenever one exists.
+This line in `site.yml` saved you:
 
-`backup: true` keeps a timestamped copy of every file it replaces.  
-It is handy for rolling back by hand, but those copies pile up, so clean them now and then.
+```yaml
+validate: nginx -t -c %s
+```
+
+| Piece | Meaning |
+|---|---|
+| `nginx -t` | nginx's own "is this configuration correct?" test |
+| `%s` | the new file, not yet in place |
+
+The test failed, so Ansible kept the old file.
+
+> **Golden rule:** never replace a service's configuration without testing it first.
+
+Go back to normal by running the playbook without `-e`:
+
+    ansible-playbook site.yml
+
+`-e` lasts for one run only, so the value from `group_vars/all.yml` returns.
 
 ---
 
-## Step 5: Back to normal
+## Try it yourself
 
-**Do**
+1. Change `site_title` in `group_vars/all.yml` and run the playbook. Which servers change? Does the handler run?
+2. Add a line to `templates/index.html.j2` that shows the server's memory. Hint: `ansible_facts['memtotal_mb']`.
 
-    ansible-playbook site.yml
-    for i in 1 2 3 4; do curl -s localhost:8080 | grep -o 'Served by <b>[a-z0-9]*'; done
+<details>
+<summary>Answers</summary>
 
-**Expect**
+1. Only app1 and app2 change: the title is used in their page, not in the load balancer's configuration. The handler does not run.
+2. For example `<p>Memory: {{ ansible_facts['memtotal_mb'] }} MB</p>`, before `</body>`.
 
-- `lb1` changes (back to round robin), the handler reloads nginx, and the check passes.
-- The site alternates again.
+</details>
 
-**Why**
-
-Without `-e`, the value comes back from `group_vars/all.yml`, so the playbook returns every server to what the **files** describe.  
-One-off `-e` values do not stick, and that is a good thing.
+To undo your edits: `git restore group_vars templates`, then run the playbook again.
 
 ---
 
 ## End of Session 4: checkpoint
 
     ansible-playbook site.yml           # changed=0, no handler
-    curl -s localhost:8080 | grep -o 'Served by <b>[a-z0-9]*'
 
-Session 5 (`../05-conditionals-loops/`) starts from fresh servers.
+You are ready for Session 5 when you can, without looking:
+
+- [ ] say how `template` differs from `copy`
+- [ ] read `{{ }}`, `{% if %}` and `{% for %}` in a template
+- [ ] explain when a handler runs, and how many times
+- [ ] explain what `validate` protects you from
+
+[Session 5](../05-conditionals-loops/) starts from fresh servers.  
+It uses "if" and "for each" in tasks, not only in templates.
+
+---
+
+## Going further
+
+Optional on a first pass.  
+The **Core** set of the [quiz](../quiz/) covers only the steps above, so you can take it now; the full quiz asks about these topics too.
+
+### Running handlers earlier: `flush_handlers`
+
+Handlers normally run at the **end** of the play.  
+In `site.yml`, this task runs them immediately:
+
+```yaml
+- name: Run pending handlers now
+  ansible.builtin.meta: flush_handlers
+```
+
+The next task checks that the site answers.  
+Without the flush, it would test the **old** configuration.  
+"Change, apply, then verify" is a pattern worth copying.
+
+### `reloaded` or `restarted`
+
+`reloaded` re-reads the configuration without dropping connections.  
+`restarted` stops and starts the service.  
+Prefer `reloaded` when the service supports it.
+
+### Backups of replaced files
+
+`backup: true` keeps a dated copy of every file it replaces:
+
+    ansible lb1 -b -m shell -a 'ls /etc/nginx/nginx.conf*'
+
+They help you go back by hand, but they pile up, so clean them now and then.
+
+### Other services have a test too
+
+| Service | `validate:` |
+|---|---|
+| SSH | `sshd -t -f %s` |
+| sudo | `visudo -cf %s` |
+| DNS (BIND) | `named-checkconf %s` |
+
+### Filters
+
+`x | filter` transforms a value.  
+The page uses `groups['app'] | difference([inventory_hostname]) | join(', ')`: take the app servers, remove this one, and join the names with commas.
+
+### Which server answered, and why only one worker
+
+    curl -sI localhost:8080 | grep -i x-upstream
+
+This header, set in the template, gives the address of the app server that answered.  
+`lb_worker_processes: 1` keeps a single counter, so the turns are easy to see.  
+With several workers, each one counts separately, and a few requests can look uneven.
+
+`{{ ansible_managed }}` writes a "managed by Ansible" note at the top of the file, so nobody edits it by hand.
+
+### Stretch ideas
+
+- Add `weight=3` to `app1` in the upstream, using a `host_vars/app1.yml` variable and `{% if %}` in the template.
+- Add a second handler, `Restart nginx`, and use `listen:` so two handlers answer one notification.
+- Render a `/etc/hosts`-style file on every server from `groups['all']` and `hostvars`, with one line per host.
 
 ---
 
@@ -185,23 +355,8 @@ Going straight on to the next lab? Skip this step.
 | Symptom | Check |
 |---|---|
 | `AnsibleUndefinedVariable` while templating | A variable used in the template is not defined for that host. `ansible-inventory --host <host>` |
-| Always `app1` in `curl` | More than one nginx worker (see Step 1), or `app2` not running nginx: `ansible app2 -b -a 'systemctl status nginx'` |
+| Always `app1` in `curl` | More than one nginx worker (see Going further), or `app2` not running nginx: `ansible app2 -b -a 'systemctl status nginx'` |
 | `502 Bad Gateway` | The app servers' nginx is down, or `lb_backend_port` is wrong |
 | Handler did not run | The notifying task did not report `changed`, or the play failed before the end. `--force-handlers` runs them even after a failure |
 | `ERROR! The requested handler 'X' was not found` | `notify:` must match the handler's `name:` exactly |
 | `failed to validate` | Read `stderr` in the output: it is the validator's own message |
-
-## Done when you can, without looking
-
-- [ ] write a template with a variable, a fact, a condition and a loop
-- [ ] explain where templates are rendered, and why each host gets its own version
-- [ ] notify a handler, and say when it runs and how often
-- [ ] use `flush_handlers` to verify a change in the same run
-- [ ] protect a config file with `validate` and `backup`
-- [ ] choose between `reloaded` and `restarted`
-
-## Stretch ideas
-
-- Add `weight=3` to `app1` in the upstream, using a `host_vars/app1.yml` variable and `{% if %}` in the template.
-- Add a second handler, `Restart nginx`, and use `listen:` so two handlers answer one notification.
-- Render a `/etc/hosts`-style file on every server from `groups['all']` and `hostvars`, with one line per host.

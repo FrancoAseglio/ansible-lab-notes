@@ -20,6 +20,7 @@
     els.studySearch.addEventListener('input', Quiz.renderStudyQuestions);
     els.studyModuleFilter.addEventListener('change', Quiz.renderStudyQuestions);
     els.studyAreaFilter.addEventListener('change', Quiz.renderStudyQuestions);
+    els.studySetFilter.addEventListener('change', Quiz.renderStudyQuestions);
     els.selectAllBtn.addEventListener('click', () => setAllModules(true));
     els.selectNoneBtn.addEventListener('click', () => setAllModules(false));
     els.selectAllDifficultiesBtn.addEventListener('click', () => setAllDifficulties(true));

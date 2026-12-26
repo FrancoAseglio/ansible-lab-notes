@@ -49,6 +49,7 @@ window.Quiz.questionData.push({
     {
       "type": "mcq",
       "difficulty": "Intermediate",
+      "core": true,
       "category": "Waiting",
       "assessmentArea": "artifact-application",
       "source": "05-conditionals-loops/health.yml",
@@ -82,6 +83,7 @@ window.Quiz.questionData.push({
     {
       "type": "match",
       "difficulty": "Intermediate",
+      "core": true,
       "category": "Blocks",
       "assessmentArea": "fundamentals",
       "source": "05-conditionals-loops/README.md",
@@ -115,6 +117,52 @@ window.Quiz.questionData.push({
       ],
       "canonicalAnswer": "ansible.builtin.assert",
       "explanation": "`assert` with `that:` and `fail_msg:` turns assumptions into checks. Sessions 10 and 11 build smoke tests and a lockout guard with it."
+    },
+    {
+      "type": "mcq",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Loops",
+      "assessmentArea": "artifact-application",
+      "source": "05-conditionals-loops/README.md",
+      "prompt": "In this task, what is `item`?",
+      "options": [
+        "The number of people in the team",
+        "The name of the server",
+        "The whole list",
+        "The person the loop is on right now"
+      ],
+      "correct": 3,
+      "explanation": "The task runs once for each entry in `team`, and `item` is the current one.",
+      "code": "- name: Manage team accounts\n  ansible.builtin.user:\n    name: \"{{ item.name }}\"\n  loop: \"{{ team }}\""
+    },
+    {
+      "type": "tf",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Conditions",
+      "assessmentArea": "fundamentals",
+      "source": "05-conditionals-loops/README.md",
+      "prompt": "A task that shows `skipping: [app1]` has failed on app1.",
+      "correct": false,
+      "explanation": "Its `when` condition was false, so it did not need to run there. For example, a task only for the database server is skipped on all the others."
+    },
+    {
+      "type": "mcq",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Data, not tasks",
+      "assessmentArea": "repo-recall",
+      "source": "05-conditionals-loops/README.md",
+      "prompt": "A new colleague needs an account on every server. With the `users.yml` of Lab 5, what do you change?",
+      "options": [
+        "Add a new task to `users.yml`",
+        "Add an entry to `team` in `group_vars/all.yml`",
+        "Create the account by hand, then run the playbook",
+        "Add the person to `inventory.ini`"
+      ],
+      "correct": 1,
+      "explanation": "Change the data, not the tasks. The loop does the rest."
     }
   ]
 });

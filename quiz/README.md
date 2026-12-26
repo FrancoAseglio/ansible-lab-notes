@@ -14,7 +14,7 @@ An internet connection is only needed for the Google Fonts; the page falls back 
 
 ## Topics
 
-The 91 questions are grouped into 13 selectable modules covering all the labs:
+The 127 questions are grouped into 13 selectable modules covering all the labs:
 
 1. Ansible fundamentals
 2. Inventory and ad-hoc commands (Lab 1)
@@ -35,6 +35,10 @@ Every run shows the questions in a new random order, and shuffles the multiple-c
 Choose **Browse Question Index** to search and filter the questions by topic or knowledge type.  
 Answers and explanations stay hidden until opened.
 
+New to Ansible? Under **Question set**, choose **Core**.  
+Those 78 questions cover only the numbered steps of each lab, so you can take them right after it.  
+**Everything** also asks about the "Going further" sections.
+
 On the start screen, select the difficulty levels and lab topics to include.  
 During an active quiz, use the top-left icon to return home; you'll be asked to confirm before your progress is discarded.
 
@@ -47,6 +51,7 @@ The question data is loaded by the script tags near the end of `index.html`.
 |---|---|---|
 | `type` | all | `tf`, `mcq`, `match`, `command`, `artifact` |
 | `difficulty` | all | `Easy`, `Intermediate`, `Advanced` |
+| `core` | all | Optional; `true` when the numbered steps of the lab are enough to answer |
 | `assessmentArea` | all | `fundamentals`, `artifact-application`, or `repo-recall` |
 | `prompt`, `explanation` | all | Required |
 | `source` | all | Optional repository-relative path; shown as a GitHub link in review |

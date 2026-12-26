@@ -11,6 +11,7 @@
     if (!isText(q.prompt)) problems.push('missing "prompt"');
     if (!isText(q.explanation)) problems.push('missing "explanation"');
     if (!DIFFICULTIES.includes(q.difficulty)) problems.push(`difficulty must be one of ${DIFFICULTIES.join(', ')}`);
+    if (q.core !== undefined && typeof q.core !== 'boolean') problems.push('"core" must be true or false');
     if (!ASSESSMENT_AREAS.some((area) => area.id === q.assessmentArea)) {
       problems.push(`assessmentArea must be one of ${ASSESSMENT_AREAS.map((area) => area.id).join(', ')}`);
     }

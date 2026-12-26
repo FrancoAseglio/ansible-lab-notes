@@ -92,6 +92,10 @@
               </div>
             </div>
             <fieldset class="difficulty-picker">
+              <legend>Question set</legend>
+              <div id="questionSetList" class="difficulty-picker__list"></div>
+            </fieldset>
+            <fieldset class="difficulty-picker">
               <legend>Question difficulty</legend>
               <div id="difficultyList" class="difficulty-picker__list"></div>
               <div class="difficulty-picker__actions">
@@ -150,6 +154,10 @@
               <span>Knowledge type</span>
               <select id="studyAreaFilter"></select>
             </label>
+            <label class="study__filter">
+              <span>Question set</span>
+              <select id="studySetFilter"></select>
+            </label>
           </div>
           <p id="studyResultCount" class="study__count" aria-live="polite"></p>
           <p id="studyEmptyState" class="study__empty hidden">No questions match those filters.</p>
@@ -166,6 +174,7 @@
             <span id="questionCounter" class="quiz-meta__counter">Question 1 of 1</span>
             <span class="quiz-meta__sep">•</span>
             <span id="questionDifficulty" class="tag tag--easy">Easy</span>
+            <span id="questionCoreBadge" class="tag tag--core hidden">Core</span>
           </div>
           <div class="quiz-meta__group">
             <span id="questionCategory" class="tag"></span>

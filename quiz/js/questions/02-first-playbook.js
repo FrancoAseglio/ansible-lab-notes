@@ -23,6 +23,7 @@ window.Quiz.questionData.push({
     {
       "type": "tf",
       "difficulty": "Easy",
+      "core": true,
       "category": "Idempotence",
       "assessmentArea": "repo-recall",
       "source": "02-first-playbook/README.md",
@@ -72,11 +73,12 @@ window.Quiz.questionData.push({
         "ansible-playbook --tags content --diff site.yml"
       ],
       "canonicalAnswer": "ansible-playbook site.yml --tags content --diff",
-      "explanation": "Lab 2 uses this to repair a page someone edited by hand: only the tagged task runs, and the diff shows what it puts back."
+      "explanation": "Only the tagged task runs, and the diff shows what it changes. In Lab 2 the `content` tag is on the home page task, so this is a quick way to repair a page someone edited by hand."
     },
     {
       "type": "mcq",
       "difficulty": "Intermediate",
+      "core": true,
       "category": "Failures",
       "assessmentArea": "fundamentals",
       "source": "02-first-playbook/README.md",
@@ -93,6 +95,7 @@ window.Quiz.questionData.push({
     {
       "type": "artifact",
       "difficulty": "Intermediate",
+      "core": true,
       "category": "Playbook structure",
       "assessmentArea": "artifact-application",
       "source": "02-first-playbook/site.yml",
@@ -138,6 +141,68 @@ window.Quiz.questionData.push({
       ],
       "canonicalAnswer": "---\n- name: Web servers\n  hosts: lb\n  become: true\n  tasks:\n    - name: Install nginx\n      ansible.builtin.apt:\n        name: nginx\n        update_cache: true\n\n    - name: Start nginx now and at boot\n      ansible.builtin.service:\n        name: nginx\n        state: started\n        enabled: true",
       "explanation": "A play maps hosts to tasks; each task calls one module with arguments that describe the desired state."
+    },
+    {
+      "type": "match",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "From command to playbook",
+      "assessmentArea": "artifact-application",
+      "source": "02-first-playbook/README.md",
+      "prompt": "Match each part of an ad-hoc command with the playbook line that replaces it:",
+      "pairs": [
+        {
+          "left": "`ansible lb`",
+          "right": "`hosts: lb`"
+        },
+        {
+          "left": "`-b`",
+          "right": "`become: true`"
+        },
+        {
+          "left": "`-m apt`",
+          "right": "`ansible.builtin.apt:`"
+        },
+        {
+          "left": "`-a 'name=nginx'`",
+          "right": "`name: nginx`, under the module"
+        }
+      ],
+      "explanation": "A playbook says the same things as a command, in a file you can keep and run again."
+    },
+    {
+      "type": "mcq",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Recap",
+      "assessmentArea": "fundamentals",
+      "source": "02-first-playbook/README.md",
+      "prompt": "The recap says `lb1 : ok=4 changed=1`. What does it mean?",
+      "options": [
+        "4 tasks worked, and 1 of those 4 had to change something",
+        "4 tasks worked and 1 more task changed something, so 5 ran",
+        "4 tasks were skipped and 1 ran",
+        "1 task failed after 4 worked"
+      ],
+      "correct": 0,
+      "explanation": "`ok` includes the changed tasks. Failures have their own counter, `failed`."
+    },
+    {
+      "type": "mcq",
+      "difficulty": "Easy",
+      "core": true,
+      "category": "Drift",
+      "assessmentArea": "repo-recall",
+      "source": "02-first-playbook/README.md",
+      "prompt": "Someone edits the home page on `lb1` by hand. You run `site.yml` again. What happens?",
+      "options": [
+        "Nothing: Ansible only works on new servers",
+        "Every task reports `changed`",
+        "Only the home page task reports `changed`, and the page is put back",
+        "The run fails because the file is different"
+      ],
+      "correct": 2,
+      "explanation": "Ansible compares each task with the server and repairs only what does not match. This difference is called drift."
     }
   ]
 });

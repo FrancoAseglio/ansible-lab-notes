@@ -23,6 +23,7 @@
     moduleList: $('moduleList'),
     selectAllBtn: $('selectAllBtn'),
     selectNoneBtn: $('selectNoneBtn'),
+    questionSetList: $('questionSetList'),
     difficultyList: $('difficultyList'),
     selectAllDifficultiesBtn: $('selectAllDifficultiesBtn'),
     selectNoneDifficultiesBtn: $('selectNoneDifficultiesBtn'),
@@ -38,6 +39,7 @@
     studySearch: $('studySearch'),
     studyModuleFilter: $('studyModuleFilter'),
     studyAreaFilter: $('studyAreaFilter'),
+    studySetFilter: $('studySetFilter'),
     studyResultCount: $('studyResultCount'),
     studyEmptyState: $('studyEmptyState'),
     studyList: $('studyList'),
@@ -45,6 +47,7 @@
     // question screen
     questionCounter: $('questionCounter'),
     questionDifficulty: $('questionDifficulty'),
+    questionCoreBadge: $('questionCoreBadge'),
     questionCategory: $('questionCategory'),
     questionAssessmentBadge: $('questionAssessmentBadge'),
     questionTypeBadge: $('questionTypeBadge'),

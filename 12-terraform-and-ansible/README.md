@@ -2,233 +2,290 @@
 
 **Work from this directory:** `cd 12-terraform-and-ansible`
 
-**Goal:** use each tool for what it is good at.  
-**Terraform creates** the servers (and knows how many exist), **Ansible configures** what runs inside them.  
-Pass the server list from one to the other, scale out, replace a broken server, and see how the same split looks in a real cloud.
+**Goal:** let one tool create the servers and the other configure them.
 
 **Starting state:** the lab image exists; no `tf-*` containers.  
 **Ending state:** everything destroyed again; `inventory/` holds only its README.
 
-Read `terraform/main.tf` and `terraform/inventory.tftpl` first, then `site.yml`.
+New to Ansible? Do Steps 1 to 5 in order.  
+[Going further](#going-further) has two short exercises that need the servers, so do them before Step 5 if you want them.
 
-## Golden rule
+## The idea in one minute
 
-**One owner per layer.** Terraform owns *that* a server exists; Ansible owns *what is on it*.  
-When both try to own the same thing, they fight on every run.
+**Terraform builds the house. Ansible furnishes it.**
+
+| | Terraform | Ansible |
+|---|---|---|
+| Its question | which servers **exist**? | what is **inside** them? |
+| Its work here | create containers, network, ports | install nginx, write files, start services |
+| How it knows what is there | keeps a list, the **state** | looks at the servers on every run |
+| To preview | `terraform plan` | `--check --diff` |
+| To apply | `terraform apply` | `ansible-playbook` |
+
+They could each do a bit of the other's job, but then they would undo each other's work.
+
+> **Golden rule:** one owner per layer. Terraform owns *that* a server exists; Ansible owns *what is on it*.
+
+## How they work together
+
+```text
+terraform apply  ──creates──→  tf-lb, tf-web1, tf-web2
+       │
+       └──writes──→  inventory/hosts.ini  ──read by──→  ansible-playbook  ──→  a working site
+```
+
+The **inventory** connects the two: Terraform knows which servers it created, so it writes the list for Ansible.
+
+## The words you will meet
+
+| Word | Plain meaning |
+|---|---|
+| **Resource** | one thing that Terraform creates, such as a container |
+| `init` | download what Terraform needs. Once per project |
+| `plan` | show what would change |
+| `apply` | do it |
+| `destroy` | delete everything it created |
+| **Scale out** | add more servers |
+
+## What is in this folder
+
+| File | Used by | What it does |
+|---|---|---|
+| [`terraform/main.tf`](terraform/main.tf) | Terraform | describes the servers |
+| [`terraform/inventory.tftpl`](terraform/inventory.tftpl) | Terraform | a template for Ansible's inventory |
+| [`site.yml`](site.yml) | Ansible | nginx and a load balancer, as in Session 4 |
 
 ## Prerequisites
 
-    terraform version                         # 1.11 or later (see terraform-lab-notes)
-    ansible --version                         # ansible-core 2.18 or later
-    docker image inspect ansible-lab-node:24.04 --format ok   # built by ../lab-env/setup.sh
+    terraform version            # 1.11 or later
+    ansible --version            # ansible-core 2.18 or later
+    docker version               # Docker must be running
 
-This session creates its **own** servers (`tf-lb`, `tf-web1`, ...) on their own network.  
-The four usual lab servers can keep running, but ports `2220`–`2225` and `8090` on your machine must be free.
-
----
-
-## Starting checks
-
-    docker ps --filter name=tf- --format '{{.Names}}'     # nothing
-    ls inventory/                                         # README.md only
-    ansible-inventory --graph                             # warnings: no inventory yet
+This lab creates its **own** servers, so the usual four can keep running.  
+Ports `2220`–`2225` and `8090` must be free.
 
 ### Bootstrap
 
-    (cd terraform && terraform destroy -auto-approve)
-    ../lab-env/setup.sh                                  # only if the image is missing
+It still needs the lab's server image and SSH key.  
+This creates them if they are missing:
+
+    ../lab-env/setup.sh
+
+`(cd terraform && ...)`, used below, runs a command inside the `terraform` folder and brings you back.
 
 ---
 
 ## Step 1: Terraform creates the servers
 
+**The idea:** describe the servers, and let Terraform make them.
+
 **Do**
 
-    cd terraform
-    terraform init
-    terraform apply
-    terraform output
-    cd ..
-    cat inventory/hosts.ini
-    ansible-inventory --graph
+    ls inventory/                          # only README.md: Ansible has no servers yet
+    (cd terraform && terraform init)
+    (cd terraform && terraform apply)
+
+Read the plan, then answer `yes`.
 
 **Expect**
 
-- `Plan: 5 to add`: a network, three containers (`tf-lb`, `tf-web1`, `tf-web2`) and a `local_file`. After `yes`: `Apply complete! Resources: 5 added`.
-- `servers = { "tf-lb" = 2220, "tf-web1" = 2221, "tf-web2" = 2222 }` and `url = "http://localhost:8090/"`.
-- `inventory/hosts.ini` starts with `# Generated by Terraform`, has groups `[lb]` and `[web]`, and each host has its `ansible_port` and `container_id`.
-- `ansible-inventory --graph` shows `@lb` and `@web`.
+`5 added`: one network, three servers and one **file**.  
+The file is the inventory:
 
-**Why**
+    cat inventory/hosts.ini
+    ansible-inventory --graph
 
-`local_file` + `templatefile` is the simplest hand-off: Terraform writes an inventory from **what it actually created**, including values only known after apply (the container IDs).  
-Ansible's `ansible.cfg` points at the `inventory/` folder, so it picks the file up without arguments.  
-The file is gitignored: it is output, like a build artefact.
+**What happened**
+
+Nobody typed that inventory.  
+Terraform filled in a template with the servers it had just created, the same idea as the templates of Session 4.  
+The file is ignored by git, because it can always be created again.
 
 ---
 
 ## Step 2: Ansible configures them
 
+**The idea:** the servers exist, but they are empty.
+
 **Do**
 
     ansible-playbook site.yml
     for i in 1 2 3 4; do curl -s localhost:8090; done
-    ansible-playbook site.yml
 
 **Expect**
 
-- First play `Wait until every server accepts SSH` → `ok` everywhere, then the web and lb plays. Recap: `tf-web1`/`tf-web2 changed=3`, `tf-lb changed=4`.
-- The answers alternate: `tf-web1 (container ...)`, `tf-web2 (container ...)`.
-- Second run: `changed=0`.
+tf-web1 and tf-web2 take turns answering.
 
-**Why**
+**What happened**
 
-A server Terraform just created may still be booting.  
-`wait_for_connection` (with `gather_facts: false`, since facts need a connection too) makes the playbook safe to run straight after `terraform apply`, which is exactly how a pipeline runs it.
+The first play is new:
+
+```yaml
+ansible.builtin.wait_for_connection:
+```
+
+A server that was just created may still be starting.  
+This waits until SSH answers, so you can run the playbook right after `terraform apply`.
 
 ---
 
-## Step 3: Scale out
+## Step 3: Add a server
+
+**The idea:** the site needs more power.  
+Change one number.
 
 **Do**
 
     echo 'web_count = 3' > terraform/web.auto.tfvars
     (cd terraform && terraform plan)
-    (cd terraform && terraform apply -auto-approve)
-    grep tf-web inventory/hosts.ini
-    ansible-playbook site.yml --diff
-    for i in 1 2 3 4 5 6; do curl -s localhost:8090; done
 
 **Expect**
 
-- The plan: `docker_container.server["tf-web3"] will be created` and `local_file.inventory must be replaced`. `Plan: 2 to add, 0 to change, 1 to destroy`. The containers that already exist are untouched.
-- Three `tf-web` lines in the inventory.
-- Ansible: `tf-web3 changed=3`, `tf-web1`/`tf-web2 changed=0`, and on `tf-lb` the diff adds `+        server tf-web3:80;   # <id>`, then the reload.
-- `tf-web3` appears among the answers.
+`tf-web3` will be created, and the inventory file will be replaced.  
+The servers you already have are not touched.
 
-**Why**
+    (cd terraform && terraform apply -auto-approve)
 
-Scaling is one number in Terraform and one unchanged playbook run.  
-Terraform decides how many servers there are; Ansible only brings the newcomers in line and updates whatever depends on the list.  
-`*.auto.tfvars` is loaded automatically, so later `apply` runs keep 3 servers (it is gitignored, like any personal tfvars file).
+**Predict first:** the new server exists, but does it answer visitors yet?
+
+<details>
+<summary>Check your answer</summary>
+
+No.  
+It is empty, and the load balancer has not heard of it.  
+Creating is Terraform's half; the other half is Ansible's.
+
+</details>
+
+    ansible-playbook site.yml --diff
+    for i in 1 2 3 4 5 6; do curl -s localhost:8090; done
+
+Ansible sets up tf-web3, leaves tf-web1 and tf-web2 alone, and adds one line to the load balancer.  
+**The playbook did not change.**
 
 ---
 
 ## Step 4: Replace a broken server
 
+**The idea:** do not repair a broken server, replace it.  
+A new one plus the same playbook gives the same result.
+
 **Do**
 
-Pretend `tf-web2` is broken beyond repair.  
-Do not fix it: replace it.
+Pretend tf-web2 is broken:
 
     (cd terraform && terraform apply -replace='docker_container.server["tf-web2"]' -auto-approve)
+
+tf-web2 is now new and empty.  
+Is the site down?
+
     for i in 1 2 3 4; do curl -s -o /dev/null -w '%{http_code} ' localhost:8090; done; echo
-    ansible-playbook site.yml --diff
+
+`200 200 200 200`: the load balancer skips the empty server and asks another one.
+
+Now configure it:
+
+    ansible-playbook site.yml
     for i in 1 2 3 4 5 6; do curl -s localhost:8090; done
 
 **Expect**
 
-- Terraform destroys and recreates `tf-web2` (and rewrites the inventory).
-- The site still answers `200 200 200 200`: nginx on `tf-lb` skips the blank server (connection refused) and tries the next one.
-- Ansible: only `tf-web2 changed=3`. On `tf-lb`, the diff changes the comment on the `tf-web2` line (`# <old id>` → `# <new id>`), and the handler reloads nginx.
-- The new `tf-web2 (container <new id>)` answers.
-
-**Why**
-
-This is the "cattle, not pets" workflow: a new server plus the same playbook gives the same result, so replacing is often faster and safer than repairing.
-
-The container ID in the nginx comment is there on purpose. nginx resolves `tf-web2` to an IP address **once, when it loads its configuration**.  
-A replaced server can get a new IP, and without a reload nginx would keep sending traffic to the old one.  
-Putting something that changes with the server into the template makes Ansible notice the replacement and reload.
+tf-web2 answers again, with a **new** container ID: it really is another server.
 
 ---
 
-## Step 5: Another way to hand off: labels
+## Step 5: Delete everything
 
-**Do**
-
-    cat alt/tf.docker.yml
-    ansible-inventory -i alt/tf.docker.yml --graph
-    ansible-playbook -i alt/tf.docker.yml site.yml
-
-**Expect**
-
-- The same groups `lb` and `web`, with the same three web servers, found by the `lab.stack` and `lab.role` labels that `main.tf` puts on every container.
-- `changed=0` everywhere: both inventories describe the same servers, with the same variables.
-
-**Why**
-
-There are three common ways to pass servers from Terraform to Ansible:
-
-| Hand-off | How | Good | Watch out |
-|---|---|---|---|
-| Generated file | `local_file` + template (Step 1) | Simple, no extra tools, readable | Stale if someone runs Ansible on an old copy |
-| Tags / labels | Terraform tags, a dynamic inventory reads them (this step, Session 9) | Always current; works without Terraform's state | Needs API access; tags must be consistent |
-| Terraform state | `cloud.terraform.terraform_provider` inventory plugin and the `ansible/ansible` provider's `ansible_host` resources | Exact, no extra API | Ansible needs read access to the state (which can contain secrets) |
-
-In the cloud, **tags** are the usual answer.  
-Avoid the opposite direction, where Terraform runs `ansible-playbook` in a `local-exec` provisioner: a failed playbook then taints the resource, and Terraform plans to replace a server that is fine.
-
----
-
-## Step 6: The same split in a real cloud
-
-**Do**
-
-Read `cloud-example/aws_ec2.yml`, then try it (it needs an AWS account and will fail without one):
-
-    ansible-inventory -i cloud-example/aws_ec2.yml --graph
-
-**Expect**
-
-- `Failed to describe EC2 instances: Unable to locate credentials`. The plugin works and only the credentials are missing.
-
-**Why**
-
-In AWS the pieces map one to one:
-
-- Terraform's `docker_container` becomes `aws_instance` or an autoscaling group with `tags = { Project = "items", Role = "web" }`.
-- `alt/tf.docker.yml` becomes `aws_ec2.yml`: `filters` on tags, `keyed_groups` on `ec2_tags.Role`, and `compose` setting `ansible_host` to the private IP.
-- `site.yml` does not change at all.
-
-What usually changes around it:
-
-- **Where Ansible runs.** Not a laptop but a pipeline job (`terraform apply` then `ansible-playbook`), or **AWX / Ansible Automation Platform**: a web UI and API that store inventories, credentials and the vault password, and run playbooks on a schedule or on request with an audit log.
-- **Baking vs configuring.** Tools like **Packer** run the same playbook **once** to build a machine image (an AMI). New servers then start already configured, which is faster to scale. Ansible still handles what differs per environment or changes after boot.
-- **Pull instead of push.** `ansible-pull` lets each server fetch a git repository and apply it to itself, for fleets too large or too short-lived to push to.
-
----
-
-## Step 7: Tear down
+**The idea:** what Terraform created, Terraform can remove.
 
 **Do**
 
     (cd terraform && terraform destroy -auto-approve)
     rm terraform/web.auto.tfvars
     ls inventory/
-    ansible-inventory --graph
 
 **Expect**
 
-- `Destroy complete! Resources: 6 destroyed` (network, four containers, the file).
-- `inventory/` has only `README.md`: destroying the `local_file` deleted the inventory.
-- `ansible-inventory` warns that no inventory was parsed.
-
-**Why**
-
-Terraform created the servers **and** the inventory, so it removes both.  
-Nothing in Ansible needed to change.  
-That is the split working as intended.
+- `6 destroyed`: the network, four servers and the inventory file.
+- `inventory/` has only `README.md` again.
 
 ---
 
 ## End of Session 12: checkpoint
 
     docker ps --filter name=tf- --format '{{.Names}}'      # nothing
-    (cd terraform && terraform state list)                 # nothing
 
-This was the last session.  
-To remove the four lab servers too, see Tear down below.
+You have finished the labs when you can, without looking:
+
+- [ ] say what belongs to Terraform and what belongs to Ansible
+- [ ] explain how Ansible learns about the new servers
+- [ ] explain why the playbook starts by waiting
+- [ ] say what each tool does when you add or replace a server
+
+**This was the last session.**  
+Read the [Going further](#going-further) sections of the labs, then try the full [quiz](../quiz/).
+
+---
+
+## Going further
+
+Optional on a first pass.  
+The **Core** set of the [quiz](../quiz/) covers only the steps above, so you can take it now; the full quiz asks about these topics too.
+
+### Finding the servers by label (do this before Step 5)
+
+Instead of a file, Ansible can ask Docker, as in Session 9.  
+Terraform puts labels on every server it creates:
+
+    ansible-inventory -i alt/tf.docker.yml --graph
+    ansible-playbook -i alt/tf.docker.yml site.yml        # changed=0: the same servers
+
+### Why the container ID is in the nginx file (do this before Step 5)
+
+    ansible tf-lb -b -a 'grep "server tf-web" /etc/nginx/nginx.conf'
+
+nginx looks up the address of `tf-web2` only when it loads its configuration.  
+A replaced server can have a new address, and nginx would keep using the old one.  
+With the ID in a comment, a new server changes the file, so the handler reloads nginx.
+
+### Three ways to pass servers to Ansible
+
+| Way | How | Good | Watch out |
+|---|---|---|---|
+| a generated file | `local_file` + a template | simple, easy to read | it can be out of date |
+| labels or tags | dynamic inventory | always up to date | needs access to the API |
+| Terraform's state | the `cloud.terraform` collection | exact | the state can contain secrets |
+
+In the cloud, tags are the usual choice.
+
+Avoid starting Ansible **from** Terraform with a `local-exec` provisioner.  
+If the playbook fails, Terraform thinks that the server is bad and plans to replace it.
+
+### The same thing in AWS
+
+[`cloud-example/aws_ec2.yml`](cloud-example/aws_ec2.yml) finds real cloud servers by their tags.  
+Without an AWS account it fails with `Unable to locate credentials`, which is expected.
+
+| In this lab | In AWS |
+|---|---|
+| `docker_container` | `aws_instance` |
+| labels | tags |
+| `alt/tf.docker.yml` | `aws_ec2.yml` |
+| `site.yml` | `site.yml`, unchanged |
+
+### Tools you will hear about
+
+| Tool | What it adds |
+|---|---|
+| **AWX / Ansible Automation Platform** | a website to run playbooks, with permissions, schedules and history |
+| **Packer** | runs the playbook once and saves the result as an image, so new servers start already configured |
+| `ansible-pull` | each server fetches the playbook and applies it to itself |
+
+### Stretch ideas
+
+- Write a `Makefile` (or a CI workflow) with `up`: `terraform apply` then `ansible-playbook site.yml`, and `down`. What should happen if Ansible fails?
+- Use the `ansible/ansible` Terraform provider (`ansible_host` and `ansible_group` resources) with the `cloud.terraform.terraform_provider` inventory plugin (`ansible-galaxy collection install cloud.terraform`) instead of the template.
+- Deploy the full app from Session 7 on Terraform-created servers: add a `db` role to `main.tf`, and reuse the Session 7 roles with `roles_path`.
 
 ---
 
@@ -256,18 +313,3 @@ Going straight on to the next lab? Skip this step.
 | `wait_for_connection` times out | The container did not start: `docker logs tf-web1` |
 | The site answers `502` after a replace, for every request | nginx kept an old IP: run `site.yml` (the template change reloads it) |
 | `terraform apply` wants to recreate everything | You changed the image or the network. `terraform plan` shows which attribute forces replacement |
-
-## Done when you can, without looking
-
-- [ ] say which tool owns which layer, and why
-- [ ] generate an Ansible inventory from Terraform with `templatefile`
-- [ ] make a playbook safe to run right after `terraform apply`
-- [ ] scale out and replace a server, and say what Ansible does in each case
-- [ ] compare file, tag and state hand-offs
-- [ ] describe where AWX, Packer and `ansible-pull` fit
-
-## Stretch ideas
-
-- Write a `Makefile` (or a CI workflow) with `up`: `terraform apply` then `ansible-playbook site.yml`, and `down`. What should happen if Ansible fails?
-- Use the `ansible/ansible` Terraform provider (`ansible_host` and `ansible_group` resources) with the `cloud.terraform.terraform_provider` inventory plugin (`ansible-galaxy collection install cloud.terraform`) instead of the template.
-- Deploy the full app from Session 7 on Terraform-created servers: add a `db` role to `main.tf`, and reuse the Session 7 roles with `roles_path`.

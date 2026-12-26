@@ -1,6 +1,6 @@
 (function (Quiz) {
   const { state, els } = Quiz;
-  const { ASSESSMENT_AREAS, TYPE_LABELS } = Quiz;
+  const { ASSESSMENT_AREAS, QUESTION_SETS, TYPE_LABELS } = Quiz;
   const { el, escapeHtml, sourceLinkHtml } = Quiz;
   const { formatCorrectAnswer } = Quiz;
   const { evaluateArtifact } = Quiz;
@@ -26,6 +26,9 @@
     els.studyAreaFilter.replaceChildren();
     addOption(els.studyAreaFilter, '', 'All knowledge types');
     ASSESSMENT_AREAS.forEach((area) => addOption(els.studyAreaFilter, area.id, area.label));
+
+    els.studySetFilter.replaceChildren();
+    QUESTION_SETS.forEach((set) => addOption(els.studySetFilter, set.id, set.label));
   }
 
   function addOption(select, value, label) {
@@ -39,12 +42,14 @@
     const query = els.studySearch.value.trim().toLowerCase();
     const moduleId = els.studyModuleFilter.value;
     const areaId = els.studyAreaFilter.value;
+    const coreOnly = els.studySetFilter.value === 'core';
     const allQuestions = state.modules.flatMap((module) =>
       module.questions.map((question) => ({ module, question }))
     );
     const filtered = allQuestions.filter(({ module, question }) => {
       if (moduleId && module.id !== moduleId) return false;
       if (areaId && question.assessmentArea !== areaId) return false;
+      if (coreOnly && !question.core) return false;
       if (!query) return true;
       const searchText = [
         module.title,
@@ -86,6 +91,7 @@
         <span>${escapeHtml(question.category)}</span>
         <span>${escapeHtml(area.label)}</span>
         <span>${escapeHtml(question.difficulty)}</span>
+        ${question.core ? '<span>Core</span>' : ''}
         <span>${escapeHtml(TYPE_LABELS[question.type])}</span>
       </div>
       <div class="study-card__source">${sourceLinkHtml(question)}</div>

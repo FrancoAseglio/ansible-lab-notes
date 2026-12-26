@@ -12,6 +12,11 @@
 
   const QUESTION_TYPES = ['tf', 'mcq', 'match', 'command', 'artifact'];
   const DIFFICULTIES = ['Easy', 'Intermediate', 'Advanced'];
+  /** Core questions cover only the numbered steps of each lab, not its "Going further" section. */
+  const QUESTION_SETS = [
+    { id: 'all', label: 'Everything' },
+    { id: 'core', label: 'Core: main lab steps only' }
+  ];
   const MAX_PAIRS = 6;
   /** Score needed on a full run (every question in the bank) to light the PASS stop. */
   const PASS_PERCENT = 90;
@@ -42,5 +47,5 @@
     }
   ];
 
-  Object.assign(Quiz, { CONFIG, QUESTION_TYPES, DIFFICULTIES, MAX_PAIRS, PASS_PERCENT, TYPE_LABELS, ASSESSMENT_AREAS });
+  Object.assign(Quiz, { CONFIG, QUESTION_TYPES, DIFFICULTIES, QUESTION_SETS, MAX_PAIRS, PASS_PERCENT, TYPE_LABELS, ASSESSMENT_AREAS });
 })(window.Quiz = window.Quiz || {});

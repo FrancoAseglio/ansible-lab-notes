@@ -46,6 +46,8 @@
     els.questionDifficulty.textContent = q.difficulty;
     els.questionDifficulty.className = `tag tag--${q.difficulty.toLowerCase()}`;
 
+    els.questionCoreBadge.classList.toggle('hidden', !q.core);
+
     els.questionPrompt.textContent = q.prompt;
     els.codeContextBlock.classList.toggle('hidden', !q.code);
     if (q.code) els.codeContextContent.textContent = q.code;
